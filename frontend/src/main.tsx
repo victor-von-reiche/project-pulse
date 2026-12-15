@@ -1,5 +1,7 @@
+import { advance, start } from "./gridWorkflow";
+import { Connection } from "./Connection";
 import { roles } from "./de";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useReducer } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -100,6 +102,8 @@ function App() {
         location.href.split("#")[0] + (scope ? "#project-" + scope : ""),
       );
   }, [scope, !!s]);
+  const workflow = useReducer(advance, undefined, start);
+  const [workspace, enter] = useState(!!scope);
   const sequence = useRef(0);
   const endpoint = (id?: number) =>
     id === undefined ? "state" : "state?project_id=" + id;
@@ -158,6 +162,7 @@ function App() {
   useEffect(() => {
     void refresh();
     const key = (e: KeyboardEvent) => {
+      if (document.querySelector(".field")) return;
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         show([{ view: "search" }]);
@@ -248,6 +253,16 @@ function App() {
         )}
       </div>
     );
+  if (!workspace && s.rules.mode === "demo" && !scope)
+    return (
+      <Connection
+        workflow={workflow}
+        portfolio={() => {
+          enter(true);
+          go(1);
+        }}
+      />
+    );
   const Page = components[page],
     demo = !scope && s.rules.mode === "demo",
     admin = s.user.role === "admin";
@@ -279,6 +294,18 @@ function App() {
             </svg>
             <b>Project Pulse</b>
           </button>
+          {demo && (
+            <button
+              className="monitor"
+              onClick={() => {
+                close();
+                enter(false);
+                menu(false);
+              }}
+            >
+              ← Netzanschluss-Demo
+            </button>
+          )}
           <nav>
             {[0, 5, 8, 1, 2, 3, 4, 6, 7]
               .filter((i) => !scope || i !== 7)

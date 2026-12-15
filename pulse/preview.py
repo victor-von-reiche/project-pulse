@@ -25,9 +25,9 @@ def snapshot():
         seed(db)
         for index in (6, 7):
             scenario(db, index, f"initial-{index}", settings(db))
-        payload = state(User(name="Mara Klein", role="admin"), db)
+        payload = state(User(name="Projektleitung Nord", role="admin"), db)
         payload.update(
-            user=User(name="Mara Klein", role="viewer"),
+            user=User(name="Projektleitung Nord", role="viewer"),
             users=[],
             ai_available=False,
             preview=True,

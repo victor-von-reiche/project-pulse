@@ -16,7 +16,7 @@ PORTFOLIO = [
         "Agri-PV",
         "Netzprüfung",
         42,
-        "Anna Weber",
+        "Netzservice",
         "Westfeld Netz",
         "Netzbetreiber",
         "Lageplan für Netzanschluss",
@@ -27,7 +27,7 @@ PORTFOLIO = [
         "Batteriespeicher",
         "Flächensicherung",
         26,
-        "Lars Kern",
+        "Flächenverwaltung",
         "Gut Havelaue",
         "Eigentümer",
         "Pachtvertrag",
@@ -38,7 +38,7 @@ PORTFOLIO = [
         "Agri-PV",
         "Genehmigung",
         65,
-        "Petra Vogt",
+        "Genehmigungsstelle",
         "Bauamt Weidetal",
         "Behörde",
         "Bauantrag",
@@ -49,7 +49,7 @@ PORTFOLIO = [
         "Hybrid",
         "Netzprüfung",
         48,
-        "Tim Adler",
+        "Anschlussservice",
         "Landstrom Mitte",
         "Netzbetreiber",
         "Netzanfrage",
@@ -60,7 +60,7 @@ PORTFOLIO = [
         "Agri-PV",
         "Finanzierung",
         74,
-        "Sofia Beck",
+        "Fondsmanagement",
         "Helio Fonds",
         "Investorin",
         "Quartalsbericht",
@@ -71,7 +71,7 @@ PORTFOLIO = [
         "Batteriespeicher",
         "Bau",
         86,
-        "Ole Hansen",
+        "Bauleitung",
         "Küstentiefbau",
         "Bauunternehmen",
         "Bauzeitenplan",
@@ -82,7 +82,7 @@ PORTFOLIO = [
         "Agri-PV",
         "Machbarkeit",
         15,
-        "Nina Fritz",
+        "Hofbetrieb",
         "Hof am Bach",
         "Landwirtin",
         "Nutzungsplan",
@@ -93,7 +93,7 @@ PORTFOLIO = [
         "Hybrid",
         "Gutachten",
         34,
-        "Max Holz",
+        "Gutachterbüro",
         "Schallraum",
         "Gutachter",
         "Schallgutachten",
@@ -104,7 +104,7 @@ PORTFOLIO = [
         "Agri-PV",
         "Planung",
         38,
-        "Emil König",
+        "Planungsbüro",
         "Solarbüro Ost",
         "Projektteam",
         "Entwurfsplanung",
@@ -115,7 +115,7 @@ PORTFOLIO = [
         "Batteriespeicher",
         "Inbetriebnahme",
         94,
-        "Lea Brand",
+        "Abnahmeteam",
         "Energiewerk Au",
         "Projektteam",
         "Abnahmeprotokoll",
@@ -165,7 +165,7 @@ def enrich_demo(db):
         scenario(db, 5, "initial-5", settings(db))
 
 
-OWNERS = ["Mara Klein", "Felix Berger", "Luisa Roth"]
+OWNERS = ["Projektleitung Nord", "Projektleitung Mitte", "Projektleitung Süd"]
 
 
 def scenario(db, index, event, rules):

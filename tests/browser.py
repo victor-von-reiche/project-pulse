@@ -14,6 +14,66 @@ def capture(page, name):
     page.screenshot(path=f"docs/{name}.png")
 
 
+def connection(page):
+    """Check the isolated workflow, deadline transitions and approval gate."""
+    page.set_viewport_size({"width": 1440, "height": 920})
+    page.locator(".field").wait_for()
+    button = page.locator(".controls .primary")
+    forward = page.get_by_label("Zeit vorspulen")
+    assert page.locator(".passed").count() == 3
+    assert "1 fehlt" in page.locator(".stage").inner_text()
+    capture(page, "overview")
+    for width in (360, 390, 768, 1024, 1280, 1440):
+        page.set_viewport_size({"width": width, "height": 920})
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= innerWidth"
+        )
+        if width == 390:
+            page.screenshot(path="/tmp/pulse-show-phone.png", full_page=True)
+    page.set_viewport_size({"width": 1280, "height": 720})
+    assert button.bounding_box()["y"] + button.bounding_box()["height"] <= 720
+    page.set_viewport_size({"width": 1440, "height": 920})
+    page.get_by_text("Aufgaben", exact=True).click()
+    assert "Offen" in page.locator("dialog").inner_text()
+    page.keyboard.press("Escape")
+    forward.click()
+    page.locator(".worker").get_by_text("Task Agent", exact=True).click()
+    assert "erinnert" in page.locator("dialog").inner_text()
+    page.keyboard.press("Escape")
+    forward.click()
+    assert "Heute fällig" in page.locator(".stage").inner_text()
+    forward.click()
+    assert "Eskaliert" in page.locator(".stage").inner_text()
+    page.get_by_text("Fall zurücksetzen").click()
+    button.click()
+    assert page.locator(".passed").count() == 4
+    page.get_by_text("Aufgaben", exact=True).click()
+    assert "Erledigt am" in page.locator("dialog").inner_text()
+    page.keyboard.press("Escape")
+    capture(page, "agents")
+    button.click()
+    send = page.get_by_text("Freigeben & Versand simulieren")
+    assert send.is_disabled()
+    assert page.locator("dialog .spec").count() == 2
+    capture(page, "approval")
+    page.get_by_role("checkbox").check()
+    send.click()
+    assert page.locator(".passed").count() == 5
+    assert "Netzbetreiber" in page.locator(".facts").inner_text()
+    page.get_by_label("Zeitsimulation").select_option("14")
+    forward.click()
+    assert "Eskaliert" in page.locator(".stage").inner_text()
+    button.click()
+    assert "Überwachung beendet" in page.locator(".stage").inner_text()
+    page.get_by_text("Modellrechnung", exact=True).click()
+    capture(page, "impact")
+    page.keyboard.press("Escape")
+    button.click()
+    assert page.locator(".passed").count() == 3
+    page.get_by_text("Portfolio", exact=True).click()
+    page.locator("nav button").first.click()
+
+
 def verify():
     """Verify layout, review flows, offline access and simulation controls."""
     url = os.getenv("PULSE_TEST_URL", "http://127.0.0.1:8410")
@@ -37,6 +97,7 @@ def verify():
             reset = page.request.post(f"{url}/api/demo/reset")
             assert reset.ok
         page.goto(url)
+        connection(page)
         page.get_by_text("Handlungsbedarf").wait_for()
         page.evaluate("document.fonts.ready")
         nav = page.locator("nav")
@@ -52,9 +113,7 @@ def verify():
             )
             if width == 390:
                 page.screenshot(path="/tmp/pulse-phone.png")
-        capture(page, "overview")
         page.get_by_text("Communication Agent", exact=True).click()
-        capture(page, "agents")
         page.get_by_text("Communication Agent", exact=True).click()
         page.get_by_text("Agentennetzwerk anzeigen").click()
         page.locator(".station").nth(3).click()
@@ -62,11 +121,9 @@ def verify():
         page.locator(".station").nth(3).click()
         page.locator(".actionsbar .primary").click()
         page.locator("dialog textarea").wait_for()
-        capture(page, "approval")
         page.keyboard.press("Escape")
         page.get_by_label("Zeitvergleich", exact=True).click()
         assert "35 → 5" in page.locator("dialog").inner_text()
-        capture(page, "impact")
         page.keyboard.press("Escape")
         for index in range(9):
             nav.locator("button").nth(index).click()
@@ -140,6 +197,7 @@ def verify():
         if preview.exists():
             page.context.set_offline(True)
             page.goto(preview.as_uri())
+            connection(page)
             page.get_by_text("Fälle ansehen").click()
             page.locator(".scenario").first.click()
             page.locator("dialog .replay").click()

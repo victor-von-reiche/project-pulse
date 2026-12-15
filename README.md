@@ -1,33 +1,34 @@
 # Project Pulse
 
-**Eight agents handle routine project work. The team sees what needs a decision.**
+**[Try the interactive Agri-PV demo →](https://victor-von-reiche.github.io/project-pulse/)** · No installation, login or API key. German interface, fictional data.
 
-A grid operator requests €1.2 million against a €650,000 budget. Project Pulse links the email to the right site, flags the €550,000 gap, blocks the investment step and prepares a request for alternatives. The project lead reviews the reply. The team shares the same record of what happened.
+A grid operator needs two documents. The site plan is on file. The inverter data sheet is missing. Five agents coordinate the request, chase the missing document and prepare the reply. The engineer checks both technical records and authorizes one simulated send.
 
-![Agent monitoring with completed work and an amber approval queue](docs/overview.png)
+![A missing inverter data sheet, assigned request, submission deadline and agent activity](docs/overview.png)
 
-[**Try the offline demo**](docs/Project-Pulse.html) · [Run locally](#quick-start) · [Security](docs/SECURITY.md)
+## Try it in under a minute
 
-On GitHub, choose **Download raw file** and open the HTML file in a browser. Explore eight recorded cases with fictional data, in German. The preview is read-only and requires no account or API key.
+1. Advance the clock by seven days. Select **Task Agent** to inspect the reminder to electrical engineering.
+2. Select **Eingang des Datenblatts simulieren**. The open task closes, both records are checked and a draft becomes available.
+3. Choose **Antwort prüfen & freigeben**. Review the recipient, document excerpts and reply. Confirm the technical check and simulate delivery.
+4. Advance 14 days to trigger the missing-reply escalation or simulate the operator's acknowledgement. Acknowledgement ends follow-up. Grid approval remains outstanding.
 
-- **Monitoring** shows work totals, each agent’s latest recorded action and pending approvals. Expand a row to inspect open work and its history.
-- **Portfolio** lists the sites. Select one to focus the entire workspace on that project. Return to Portfolio to switch sites.
-- **Communication Agent** highlights replies waiting for review. Approval authorizes one message. It leaves the underlying technical decision open.
+![The request, reminder, review, simulated delivery and acknowledgement](docs/workflow.gif)
 
-## Follow one email through eight agents
+**Time model** · A hypothetical 30-minute case includes five minutes of engineering review. If automation handles the other 25 minutes, the reviewer spends five minutes. These figures are assumptions. Open **Modellrechnung** for the breakdown.
 
-Expand **Agentennetzwerk anzeigen** and select **Ablauf abspielen** to replay the recorded checks. Select a participating agent to inspect its evidence. Each case activates the checks it needs. A landowner's question about tractor access takes a different path from a cost overrun.
+[Offline HTML](docs/Project-Pulse.html) · [Local setup](#quick-start) · [Security](docs/SECURITY.md)
 
-![Eight agents processing a fictional connection quote](docs/workflow.gif)
+The public demo runs a deterministic workflow in browser memory. Reloading restarts it. No email, file upload, model call or database write occurs. The technical records are fictional text excerpts. The completeness check matches document types, project references and nonempty content. Technical validity remains a human decision.
 
-The agents are specialized steps in a shared workflow. The default simulation runs deterministic analysis, retrieval and drafting locally. Optional model inference uses the same validation and approval boundaries.
+**Portfolio** opens a separate ten-site sample with eight additional recorded cases. Its data is read-only on GitHub Pages. The local FastAPI application supports persistent portfolio changes, review queues, scheduled monitoring and simulated receipts. Use the sidebar to return to the guided case.
 
 <details>
 <summary><strong>See the four working views</strong> · Activity, grid map, human approval and time comparison</summary>
 
 ### What happened to each request?
 
-Expand the Communication Agent to see replies awaiting approval and the messages behind them.
+After receipt, the document request is complete and the Communication Agent waits for authorization.
 
 ![Agent activity and evidence](docs/agents.png)
 
@@ -39,15 +40,15 @@ Filter the German portfolio by connection status and operator. Open the message 
 
 ### What exactly will be sent?
 
-Check the fixed recipient, edit the draft and decide. The local demo records a simulated receipt.
+Review the fixed recipient, both records and the prepared reply before confirming the technical check.
 
 ![Review a reply with the original email and project evidence](docs/approval.png)
 
 ### How much work could this remove?
 
-The quote example models 35 minutes of manual work and five minutes of review. Change the task times and monthly volume to test the estimate. These assumptions still require validation against measured handling times.
+The illustrative estimate excludes waiting time, exceptions and rework. Validate these assumptions against real cases.
 
-![Adjustable model for one case](docs/impact.png)
+![Time model for the document request](docs/impact.png)
 
 </details>
 
@@ -59,13 +60,13 @@ Install Docker with Compose v2 or later. On macOS, double-click [start.command](
 ./start.command
 ```
 
-The launcher creates two separate local database passwords in an ignored file on first use, builds the application and waits for both services. Open [Project Pulse](http://127.0.0.1:8410) and select **Simulation starten**. The first build downloads images and dependencies. The running demo uses local assets and requires no API key, n8n instance or mailbox.
+The launcher creates two separate local database passwords in an ignored file on first use, builds the application and waits for both services. Open [Project Pulse](http://127.0.0.1:8410) for the guided case. Select **Portfolio**, then **Monitoring** to access the persistent simulation. The first build downloads images and dependencies. The running demo uses local assets and requires no API key, n8n instance or mailbox.
 
 For a manual start, copy [.env.example](.env.example) to `.env` once, replace both example passwords with distinct random values of at least 24 characters and run `docker compose up --build --wait -d`. Keep those passwords for subsequent starts. The named PostgreSQL volume persists across `docker compose down` and restarts. Avoid deleting the volume if you need the data.
 
 **Local simulation only.** The default workspace has one administrator and no sign-in screen. It is bound to the loopback interface. Use fictional information. The demo cannot send email. Resetting it replaces all demo records, including manual edits.
 
-## Try a decision
+## Try another decision in the local portfolio
 
 1. Open **Entwurf prüfen** on the first case. Compare the quote with the project budget and check that the reply requests alternatives without accepting costs.
 2. Edit the reply and choose **Freigeben & simulieren**. Open the project timeline to verify that the investment still depends on a completed review.

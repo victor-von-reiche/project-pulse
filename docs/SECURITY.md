@@ -39,7 +39,7 @@ Live users enter their token in the browser. The client keeps it in memory until
 
 ## Inference and documents
 
-The standalone HTML file contains a synthetic snapshot. It has no mailbox connection, credentials or delivery capability. Generate it only from the isolated test database. Do not distribute exports of real workspaces.
+The guided case tracks local state in memory. Its checkbox controls a simulation only and cannot authorize backend activity. The standalone HTML file contains a synthetic snapshot. It has no mailbox connection, credentials or delivery capability. Generate it only from the isolated test database. Do not distribute exports of real workspaces.
 
 The local simulation defaults to offline processing. Setting both `PULSE_DEMO_AI=yes` and `OPENAI_API_KEY` enables the optional `POST /api/demo/analyze` route. The UI offers an explicit choice for each custom message. That route sends the subject and body to OpenAI for classification. Retrieval, drafts and receipts remain local. Anyone who can reach the demo endpoint can invoke it when enabled, so keep it on loopback and use only synthetic inputs. Leave the option disabled to avoid external requests and provider costs.
 

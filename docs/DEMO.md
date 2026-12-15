@@ -1,6 +1,12 @@
 # Demonstration guide
 
-The demo starts on 15 December 2026. All ten projects, people, correspondence and decisions are fictional. The local portfolio starts with cases 0–5. The standalone preview also includes cases 6 and 7. Each deliberate scenario launch creates a new event. API retries reuse the original event ID.
+## Guided document request
+
+The default screen is a standalone browser scenario dated 15 January 2027. The electrical planning team receives a simulated task immediately. On day seven, a reminder fires if the sheet is missing. The submission clock signals two days remaining, the due date and the first overdue day. Delivery starts a separate 14-day response timer. Open the agent log to check event dates after each jump. Reset or reload to repeat the case. Each browser tab has independent state.
+
+## Additional portfolio cases
+
+The portfolio simulation starts on 15 December 2026. All ten projects, people, correspondence and decisions are fictional. The local portfolio starts with cases 0–5. The standalone preview also includes cases 6 and 7. Each deliberate scenario launch creates a new event. API retries reuse the original event ID.
 
 | Index | Project | Trigger | Evidence to inspect |
 | --- | --- | --- | --- |

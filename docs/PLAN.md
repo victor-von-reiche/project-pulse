@@ -2,7 +2,7 @@
 
 ## Start with a pending decision
 
-Monitoring starts with a shared list of agent results and a highlighted queue for human decisions. The optional graph prioritizes an open connection offer. The selected case links an email to its evidence, draft and blocked task. The graph shows the first recorded contribution of each participating agent. The activity log preserves repeated checks and later decisions. Playback presents recorded events and makes no additional provider calls.
+The guided case opens on a document request. Its browser state machine records handoffs and deadlines, requires technical confirmation and has no access to outbound transport. The separate portfolio monitoring view starts with a shared list of agent results and a highlighted queue for human decisions. The optional graph prioritizes an open connection offer. The selected case links an email to its evidence, draft and blocked task. The graph shows the first recorded contribution of each participating agent. The activity log preserves repeated checks and later decisions. Playback presents recorded events and makes no additional provider calls.
 
 ## Separate facts from judgments
 

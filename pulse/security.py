@@ -34,7 +34,7 @@ class User(Strict):
 def users():
     """Load hashed API credentials from deployment configuration."""
     if DEMO:
-        return [User(name="Mara Klein", role="admin")]
+        return [User(name="Projektleitung Nord", role="admin")]
     records = TypeAdapter(list[User]).validate_json(
         os.getenv("PULSE_USERS", "[]")
     )
