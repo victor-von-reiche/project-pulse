@@ -1,0 +1,51 @@
+{
+  "name": "Project Pulse | Verified inbound email to human review",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "nodes": [
+    {
+      "id": "c1b6310c-d9a0-4bdb-93ef-a177bcfd3ad1",
+      "name": "Verified email event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "c93db187-5ebc-478e-a6e9-26cc93b23017",
+      "position": [0, 0],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pulse-intake",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "c291d182-5d44-4296-a8ef-2a9fa3b74162",
+      "name": "Create or reuse review case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [300, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8410/api/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { event_id: $json.body.message_id, sender: $json.body.from, subject: $json.body.subject, body: $json.body.text } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Verified email event": {
+      "main": [[{"node": "Create or reuse review case", "type": "main", "index": 0}]]
+    }
+  }
+}
