@@ -1,64 +1,10 @@
 name: project-pulse
 services:
-  db:
-    image: pgvector/pgvector:pg17
-    environment:
-      POSTGRES_DB: pulse
-      POSTGRES_USER: pulse
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    volumes:
-      - postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pulse -d pulse"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-    restart: unless-stopped
-  migrate:
-    build: .
-    command: ["python", "-m", "pulse.bootstrap"]
-    healthcheck:
-      disable: true
-    environment:
-      PGHOST: db
-      PGPORT: 5432
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      PULSE_APP_PASSWORD: ${PULSE_APP_PASSWORD:?Set PULSE_APP_PASSWORD}
-      PULSE_MODE: ${PULSE_MODE:-demo}
-    depends_on:
-      db:
-        condition: service_healthy
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
   app:
     build: .
-    environment:
-      PGHOST: db
-      PGPORT: 5432
-      PGUSER: pulse_app
-      PULSE_MANAGED_SCHEMA: "true"
-      POSTGRES_PASSWORD: ${PULSE_APP_PASSWORD:?Set PULSE_APP_PASSWORD}
-      PULSE_MODE: ${PULSE_MODE:-demo}
-      PULSE_HOSTS: ${PULSE_HOSTS:-localhost,127.0.0.1}
-      PULSE_USERS: ${PULSE_USERS:-[]}
-      PULSE_DEMO_AI: ${PULSE_DEMO_AI:-no}
-      PULSE_PROVIDER: ${PULSE_PROVIDER:-demo}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-465}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-}
     ports:
       - "127.0.0.1:8410:8000"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-volumes:
-  postgres:

@@ -8,21 +8,20 @@ from urllib.request import urlopen
 
 
 def run():
-    """Run destructive browser cases only against a fresh loopback process."""
+    """Run the isolated application on a fresh loopback process."""
     assert os.environ["PGDATABASE"].endswith("_test")
     url = "http://127.0.0.1:18410"
     env = dict(
         os.environ,
         PULSE_MODE="demo",
         PULSE_TEST_URL=url,
-        PULSE_MUTATING_TEST="1",
     )
     app = subprocess.Popen(
         [
             sys.executable,
             "-m",
             "uvicorn",
-            "pulse.api:app",
+            "pulse.grid:app",
             "--port",
             "18410",
             "--log-level",

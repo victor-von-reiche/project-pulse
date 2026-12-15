@@ -1,0 +1,111 @@
+{
+  "version": "BW-PV-135/2025-06.1",
+  "source": "https://assets.cdn.netze-bw.de/xytfb1vrn7of/7fLUmwxob6TZsKg5tTjvT9/0d7eb1e0b1e71933a7477d8cde04b4f1/anfrageformular-photovoltaikanlage-ab-135-kw.pdf",
+  "minimumKW": 135,
+  "required": [
+    "Betreiber",
+    "Adresse",
+    "Ort",
+    "Telefon",
+    "E-Mail",
+    "Standort",
+    "Flurstücke",
+    "Gemarkung",
+    "Koordinaten",
+    "Bauart",
+    "Module",
+    "Modulleistung (Wp)",
+    "Wechselrichter",
+    "Typ",
+    "AC je Einheit (kW)",
+    "S je Einheit (kVA)",
+    "Speicher",
+    "Bestandsanlagen",
+    "Messkonzept",
+    "Netzanschluss vorhanden"
+  ],
+  "conditions": [
+    [
+      "Bauart",
+      "Freifläche",
+      "Flächensicherung",
+      "Flurstücke"
+    ],
+    [
+      "Rolle",
+      "Elektroplaner",
+      "Planungsbüro",
+      "Planer",
+      "Planerort",
+      "Planertelefon",
+      "Planer-E-Mail"
+    ],
+    [
+      "Speicher",
+      "Ja",
+      "Speicherdaten",
+      "Speicherleistung"
+    ],
+    [
+      "Bestandsanlagen",
+      "Ja",
+      "Bestandsdaten",
+      "Bestandsleistung"
+    ],
+    [
+      "Netzanschluss vorhanden",
+      "Ja",
+      "Messstelle",
+      "Bezugszählernummer"
+    ]
+  ],
+  "later": [
+    "Ernsthaftigkeitsnachweis bei Reservierungsverlängerung",
+    "Anlagenzertifizierung und Inbetriebnahme separat prüfen"
+  ],
+  "fields": {
+    "1.1": "Betreiber",
+    "1.2": "Adresse",
+    "1.3": "Ort",
+    "1.4": "Telefon",
+    "1.5": "E-Mail",
+    "1.6": "Flurstücke",
+    "1.7": "Lage",
+    "1.8": "Standort",
+    "1.13": "Bauart",
+    "1.15": "Rolle",
+    "1.16": "Planer",
+    "1.17": "Planerort",
+    "1.19": "Modulleistung",
+    "1.20": "Scheinleistung",
+    "1.21": "Wirkleistung",
+    "1.22": "Speicher",
+    "1.25": "Bestandsanlagen",
+    "1.28": "Planertelefon",
+    "1.29": "Planer-E-Mail",
+    "1.31": "Messkonzept",
+    "1.34": "Vermarktung",
+    "2.1": "Hinweis",
+    "2.6": "Betreiber"
+  },
+  "conditionalFields": {
+    "1.9": "Anschlussobjekt, falls vorhanden",
+    "1.10": "Gebäudeanlage",
+    "1.11": "Nichtwohngebäude nach Stichtag",
+    "1.12": "Eigentümerzustimmung Gebäude",
+    "1.14": "Installateur",
+    "1.18": "Eintragungsnummer Installateur",
+    "1.23": "Speicher vorhanden",
+    "1.24": "Speicherwirkleistung",
+    "1.26": "Bestandsanlage vorhanden",
+    "1.27": "Installierte Scheinleistung",
+    "1.30": "Haupteintragung Installateur",
+    "1.32": "Bezugszähler bei Netzanschluss",
+    "1.33": "Einspeisevergütung",
+    "2.2": "Erklärung Wirtschaftslage",
+    "2.3": "Volleinspeisungsbonus",
+    "2.4": "Vertretungsbestätigung Dritter",
+    "2.5": "Unterschrift",
+    "2.7": "Ort und Datum der Zeichnung"
+  }
+}

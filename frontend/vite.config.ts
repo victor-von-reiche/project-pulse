@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  assetsInclude: ["**/*.csv", "**/*.xlsx"],
+  build: { assetsInlineLimit: 3000000 },
   plugins: [tailwindcss()],
   server: {
     host: "127.0.0.1",

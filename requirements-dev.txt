@@ -2,3 +2,4 @@
 playwright==1.66.0
 pytest==9.2.0
 ruff==0.17.7
+pypdf==7.4.0

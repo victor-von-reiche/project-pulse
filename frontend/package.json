@@ -9,7 +9,10 @@
   "type": "module",
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.92.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

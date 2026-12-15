@@ -1,466 +1,690 @@
-import { advance, start } from "./gridWorkflow";
-import { Connection } from "./Connection";
-import { roles } from "./de";
-import { useEffect, useState, useRef, useReducer } from "react";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity,
-  LayoutDashboard,
-  FolderKanban,
-  Inbox,
-  ListChecks,
-  Users,
-  Workflow,
-  ChartColumn,
-  Settings2,
-  PanelLeft,
+  Layers,
+  FileText,
+  FolderOpen,
+  Calculator,
+  RotateCcw,
+  Check,
+  Lock,
+  ArrowRight,
+  ArrowUpRight,
+  Download,
+  FileSpreadsheet,
+  ShieldCheck,
   ChevronRight,
-  Search,
-  Play,
-  Plus,
-  CalendarDays,
-  Menu,
-  Radio,
-  MapPinned,
+  ScanText,
+  ListChecks,
+  FileOutput,
+  AlertCircle,
+  X,
+  LoaderCircle,
 } from "lucide-react";
 import "@fontsource-variable/geist/index.css";
-import "./style.css";
-import {
-  Context,
-  pages,
-  date,
-  pending,
-  request,
-  setToken,
-  type Overlay,
-  type State,
-} from "./model";
-import { Grid } from "./Grid";
-import { Overview } from "./Operations";
-import "./console.css";
-import { Portfolio } from "./Dashboard";
-import {
-  Inbox as InboxPage,
-  Center,
-  Activity as ActivityPage,
-  Contacts,
-  initials,
-} from "./Work";
-import { Drawer } from "./Panels";
-import { Analytics, Settings } from "./Analytics";
+import "./grid/style.css";
+import { extract, names, type Records } from "./grid/extract";
+import { validate, requirements, type Result } from "./grid/agents";
+import { approve, fill } from "./grid/application";
+import { Viewer, Table, save } from "./grid/Viewer";
+import profile from "./grid/profile.json";
 
-const icons = [
-  LayoutDashboard,
-  FolderKanban,
-  Inbox,
-  ListChecks,
-  Users,
-  Workflow,
-  ChartColumn,
-  Settings2,
-  MapPinned,
-];
-const components = [
-  Overview,
-  Portfolio,
-  InboxPage,
-  Center,
-  Contacts,
-  ActivityPage,
-  Analytics,
-  Settings,
-  Grid,
-];
-const descriptions = [
-  "Dein Portfolio und die wichtigsten Entscheidungen auf einen Blick.",
-  "Phasen, Fortschritt und Risiken im Portfolio.",
-  "Nachrichten nach Handlungsbedarf priorisiert.",
-  "Prüfe Entwürfe und entscheide über den Versand.",
-  "Ansprechpartner, Projekte und Rückmeldungen.",
-  "Entscheidungen und verwendete Informationen der acht Agenten.",
-  "Bearbeitungszeiten und wirtschaftliches Potenzial.",
-  "Regeln, Integrationen und Zugriffsrechte.",
-  "Anschlusskosten, Bearbeitungszeiten und Rückmeldungen im Portfolio.",
-];
-function App() {
-  const [s, set] = useState<State>(),
-    [error, fail] = useState(""),
-    [busy, lock] = useState(false),
-    [toast, notify] = useState(""),
-    [page, jump] = useState(0),
-    [panels, show] = useState<Overlay[]>([]),
-    [compact, toggle] = useState(false),
-    [mobile, menu] = useState(false);
-  const [scope, choose] = useState<number | undefined>(
-    () => Number(location.hash.match(/^#project-(\d+)$/)?.[1]) || undefined,
-  );
-  useEffect(() => {
-    if (s)
-      history.replaceState(
-        null,
-        "",
-        location.href.split("#")[0] + (scope ? "#project-" + scope : ""),
-      );
-  }, [scope, !!s]);
-  const workflow = useReducer(advance, undefined, start);
-  const [workspace, enter] = useState(!!scope);
-  const sequence = useRef(0);
-  const endpoint = (id?: number) =>
-    id === undefined ? "state" : "state?project_id=" + id;
-  async function switchScope(id?: number) {
-    if (busy) return;
-    const version = ++sequence.current;
-    lock(true);
-    close();
-    try {
-      const data = await request<State>(endpoint(id));
-      if (version !== sequence.current) return;
-      set(data);
-      close();
-      choose(id);
-      jump(id === undefined ? 1 : 0);
-      fail("");
-      menu(false);
-      window.scrollTo(0, 0);
-    } catch (e) {
-      fail((e as Error).message);
-    } finally {
-      lock(false);
-    }
-  }
-  const overlay = panels.at(-1),
-    close = () => show([]);
-  function open(view: Overlay["view"], id?: number) {
-    if (view === "project" && id && scope !== id) {
-      void switchScope(id);
-      return;
-    }
-    show((p) => [...p, { view, id }]);
-    menu(false);
-  }
-  function go(n: number) {
-    if (n === 1 && scope) {
-      void switchScope();
-      return;
-    }
-    jump(n);
-    menu(false);
-    close();
-    window.scrollTo(0, 0);
-  }
-  async function refresh() {
-    try {
-      const version = ++sequence.current;
-      const data = await request<State>(endpoint(scope));
-      if (version !== sequence.current) return;
-      set(data);
-      fail("");
-    } catch (e) {
-      fail((e as Error).message);
-    }
-  }
-  useEffect(() => {
-    void refresh();
-    const key = (e: KeyboardEvent) => {
-      if (document.querySelector(".field")) return;
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        show([{ view: "search" }]);
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
-  useEffect(() => {
-    if (busy || overlay) return;
-    const t = setInterval(refresh, 30000);
-    return () => clearInterval(t);
-  }, [busy, overlay, scope]);
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => notify(""), 3200);
-    return () => clearTimeout(t);
-  }, [toast]);
-  async function run(
-    path: string,
-    data?: unknown,
-    method = "POST",
-    next?: (r: Record<string, number>) => Overlay | null,
-  ) {
-    if (busy) return;
-    lock(true);
-    fail("");
-    try {
-      const r = await request<Record<string, number>>(path, data, method);
-      ++sequence.current;
-      const fresh = await request<State>(endpoint(scope));
-      set(fresh);
-      if (next) {
-        const panel = next(r);
-        if (panel?.view === "project" && panel.id && !scope) {
-          set(await request<State>(endpoint(panel.id)));
-          choose(panel.id);
-          jump(0);
-          show([]);
-        } else show(panel ? [panel] : []);
-      }
-      notify(
-        path === "demo/reset"
-          ? "Demo zurückgesetzt"
-          : path.startsWith("demo/advance")
-            ? "Überwachung ausgeführt"
-            : "Änderung gespeichert",
-      );
-    } catch (e) {
-      const message = (e as Error).message;
-      if (overlay) window.alert(message);
-      else fail(message);
-    } finally {
-      lock(false);
-    }
-  }
-  if (!s)
-    return (
-      <div className="login">
-        <Activity />
-        {error === "login" ? (
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setToken(String(new FormData(e.currentTarget).get("token")));
-              void refresh();
-            }}
-          >
-            <h2>Project Pulse</h2>
-            <input
-              name="token"
-              type="password"
-              placeholder="Zugangsschlüssel"
-              required
-            />
-            <button className="primary">Anmelden</button>
-          </form>
-        ) : error ? (
-          <button
-            className="btn"
-            onClick={() => (scope ? void switchScope() : void refresh())}
-          >
-            {scope ? "Zurück zum Portfolio" : "Erneut verbinden"}
-          </button>
-        ) : (
-          "Project Pulse wird geladen …"
-        )}
-      </div>
-    );
-  if (!workspace && s.rules.mode === "demo" && !scope)
-    return (
-      <Connection
-        workflow={workflow}
-        portfolio={() => {
-          enter(true);
-          go(1);
-        }}
-      />
-    );
-  const Page = components[page],
-    demo = !scope && s.rules.mode === "demo",
-    admin = s.user.role === "admin";
-  const count = s.actions.filter(pending).length;
+function Business() {
+  const [inputs, set] = useState([50, 180, 30, 60, 1200]);
+  const [cases, manual, review, rate, cost] = inputs,
+    h = (cases * (manual - review)) / 60;
   return (
-    <Context.Provider value={{ s, go, open, close, busy, run }}>
-      <div
-        className={
-          "app " + (compact ? "compact " : "") + (mobile ? "mobile" : "")
-        }
-      >
-        {mobile && (
-          <button
-            aria-label="Menü schließen"
-            className="scrim"
-            onClick={() => menu(false)}
-          />
-        )}
-        <aside>
-          <button className="brand" onClick={() => go(0)}>
-            <svg
-              viewBox="0 0 36 32"
-              width="35"
-              height="32"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path d="M1 27 12 5h6L7 27zm10 0L22 5h6L17 27zm10 0 8-16 4 6-5 10z" />
-            </svg>
-            <b>Project Pulse</b>
-          </button>
-          {demo && (
-            <button
-              className="monitor"
-              onClick={() => {
-                close();
-                enter(false);
-                menu(false);
-              }}
-            >
-              ← Netzanschluss-Demo
-            </button>
-          )}
-          <nav>
-            {[0, 5, 8, 1, 2, 3, 4, 6, 7]
-              .filter((i) => !scope || i !== 7)
-              .map((i) => {
-                const title = pages[i];
-                const Icon = icons[i];
-                return (
-                  <div key={i}>
-                    {[0, 1, 6].includes(i) && (
-                      <div className="navgroup">
-                        {i === 0
-                          ? "Betrieb"
-                          : i === 1
-                            ? "Arbeitsbereich"
-                            : "Auswertung"}
-                      </div>
-                    )}
-                    <button
-                      className={page === i ? "selected" : ""}
-                      title={title}
-                      onClick={() => go(i)}
-                    >
-                      <Icon />
-                      <span>{title}</span>
-                      {i === 3 && count > 0 && <em>{count}</em>}
-                    </button>
-                  </div>
-                );
-              })}
-          </nav>
-          <div className="bottom">
-            <button className="monitor" onClick={() => go(5)}>
-              <Radio />
-              <span>
-                Überwachung
-                <small>
-                  {s.preview
-                    ? "Aufzeichnung"
-                    : Date.now() - Date.parse(s.rules.last_check) < 130000
-                      ? "Aktiv"
-                      : "Prüflauf ausstehend"}
-                </small>
-              </span>
-            </button>
-            <button
-              className="user"
-              onClick={() => (scope ? open("project", scope) : go(7))}
-            >
-              <span className="avatar">{initials(s.user.name)}</span>
-              <div>
-                {s.user.name}
-                <small>{roles[s.user.role]}</small>
-              </div>
-            </button>
-          </div>
-        </aside>
-        <main>
-          <header>
-            <button
-              className="icon desktop"
-              aria-label="Seitenleiste"
-              onClick={() => toggle(!compact)}
-            >
-              <PanelLeft />
-            </button>
-            <button
-              className="icon mobile-nav"
-              aria-label="Menü"
-              onClick={() => menu(true)}
-            >
-              <Menu />
-            </button>
-            <div className="crumb">
-              {scope ? s.projects[0].name : "Alle Projekte"} <ChevronRight />
-              {pages[page]}
-            </div>
-            <div className="grow" />
-            <button
-              className="search"
-              aria-label="Suche"
-              onClick={() => open("search")}
-            >
-              <Search />
-              <span>Suchen</span>
-              <kbd>⌘ K</kbd>
-            </button>
-            {demo && (
-              <button className="demo" onClick={() => open("demo")}>
-                <i />
-                {s.preview ? "Demo · Vorschau" : "Demo-Modus"}
-              </button>
-            )}
-          </header>
-          <article key={scope ?? "all"}>
-            {scope && (
-              <div className="scopeBar">
-                <button onClick={() => go(1)}>← Portfolio</button>
-                <strong>{s.projects[0].name}</strong>
-                <button className="link" onClick={() => open("project", scope)}>
-                  Projektakte öffnen →
-                </button>
-              </div>
-            )}
-            {error && <div className="paper danger">{error}</div>}
-            <div className="heading">
-              <div>
-                <h1>{pages[page]}</h1>
-                {page !== 0 && !scope && <p>{descriptions[page]}</p>}
-              </div>
-              <div className="row wrap">
-                {page === 0 && (
-                  <span className="date">
-                    <CalendarDays />
-                    {date(s.rules.today, true)}
-                  </span>
-                )}
-                {page === 1 && admin && (
-                  <button className="primary" onClick={() => open("new")}>
-                    <Plus />
-                    Neues Projekt
-                  </button>
-                )}
-                {page === 2 && !scope && admin && (
-                  <button className="primary" onClick={() => open("input")}>
-                    <Plus />
-                    Nachricht erfassen
-                  </button>
-                )}
-                {demo && page !== 1 && page !== 2 && (
-                  <button className="primary" onClick={() => open("demo")}>
-                    <Play size={15} fill="currentColor" />
-                    {s.preview ? "Fälle ansehen" : "Simulation starten"}
-                  </button>
-                )}
-              </div>
-            </div>
-            <Page />
-          </article>
-        </main>
-        {overlay && (
-          <Drawer
-            key={overlay.view + overlay.id + ":" + panels.length}
-            overlay={overlay}
-            back={
-              panels.length > 1 ? () => show((p) => p.slice(0, -1)) : undefined
+    <>
+      <h2>Wirtschaftlichkeit</h2>
+      <p>
+        Modellrechnung für einen frei gewählten Zeitraum. Alle Eingaben sind
+        Annahmen.
+      </p>
+      {[
+        "Anträge",
+        "Manuell · Minuten je Antrag",
+        "Mit Fachprüfung · Minuten je Antrag",
+        "Personalkosten · €/h",
+        "Systemkosten · € im Zeitraum",
+      ].map((l, i) => (
+        <label className="number" key={l}>
+          {l}
+          <input
+            type="number"
+            min="0"
+            value={inputs[i]}
+            onChange={(e) =>
+              set(
+                inputs.map((n, j) =>
+                  j === i
+                    ? Math.max(
+                        0,
+                        i === 0 ? Math.floor(+e.target.value) : +e.target.value,
+                      )
+                    : n,
+                ),
+              )
             }
           />
-        )}
-        {toast && !overlay && (
-          <div role="status" className="toast">
-            {toast}
-          </div>
-        )}
+        </label>
+      ))}
+      {[
+        "Freigesetzte Stunden",
+        "Arbeitstage à 8 Stunden",
+        "Kapazitätswert (€)",
+        "Abzüglich Systemkosten (€)",
+      ].map((l, i) => (
+        <div className="number" key={l}>
+          {l}
+          <b>
+            {[h, h / 8, h * rate, h * rate - cost][i].toLocaleString("de-DE", {
+              maximumFractionDigits: 2,
+            })}
+          </b>
+        </div>
+      ))}
+      <p>Freie Kapazität ist keine garantierte Kostensenkung.</p>
+    </>
+  );
+}
+function App() {
+  const [data, setData] = useState<Records>([]),
+    [result, setResult] = useState<Result>(),
+    [pdf, setPdf] = useState<Uint8Array>(),
+    [zip, setZip] = useState<Uint8Array>(),
+    [view, show] = useState(-2),
+    [step, run] = useState(-1),
+    [missing, omit] = useState(false),
+    [modal, open] = useState(""),
+    [decision, log] = useState(""),
+    [confirmed, confirm] = useState(false),
+    [error, fail] = useState(""),
+    [count, tick] = useState(0);
+  const busy = step >= 0,
+    started = !!result,
+    choice = result?.choice,
+    done = !!zip;
+  const docs = names
+    .map((name, i) => ({ name, i }))
+    .filter((d) => !missing || d.i !== 2);
+  function reset() {
+    setData([]);
+    setResult(undefined);
+    setPdf(undefined);
+    setZip(undefined);
+    show(-2);
+    window.scrollTo(0, 0);
+    omit(false);
+    open("");
+    log("");
+    confirm(false);
+    fail("");
+    tick(0);
+  }
+  async function process(selected = 0, restore = false) {
+    if (busy || done) return;
+    fail("");
+    confirm(false);
+    open("");
+    try {
+      run(0);
+      tick(0);
+      const rows: Records = [];
+      for (let i = 0; i < names.length; i++) {
+        rows.push(i === 2 && missing && !restore ? [] : await extract(i));
+        tick(rows.filter((a) => a.length).length);
+      }
+      run(1);
+      await new Promise(requestAnimationFrame);
+      const checklist = requirements(rows);
+      run(2);
+      await new Promise(requestAnimationFrame);
+      const next = validate(rows, selected, checklist);
+      run(3);
+      const output = await fill(next);
+      setPdf(output);
+      setResult(next);
+      setData(rows);
+      if (restore) omit(false);
+      if (selected && !restore) log(new Date().toISOString());
+      show(selected ? -1 : -3);
+      window.scrollTo(0, 0);
+    } catch {
+      fail("Dokumente konnten nicht verarbeitet werden. Bitte zurücksetzen.");
+    } finally {
+      run(-1);
+    }
+  }
+  async function release() {
+    if (!result?.valid || !choice || !confirmed || busy || done) return;
+    run(3);
+    try {
+      setZip(await approve(data, choice.i, decision, confirmed));
+      open("");
+      show(-1);
+    } catch {
+      fail("Paket konnte nicht erstellt werden.");
+    } finally {
+      run(-1);
+    }
+  }
+  const field = result?.fields[modal];
+  const states = [
+    count + " von " + docs.length + " Dateien gelesen",
+    result
+      ? result.checklist.required.length + " Prüfmerkmale · Freifläche"
+      : "Profil PV ab 135 kW",
+    result?.errors.length
+      ? "Fehler · Nachweis prüfen"
+      : choice
+        ? "Planung " + choice.version + " bestätigt"
+        : "Planungsstände vergleichen",
+    done
+      ? "Antragspaket erstellt"
+      : result?.valid
+        ? "PDF zur Fachprüfung"
+        : started
+          ? "Entwurf mit offenen Punkten"
+          : "Originalformular befüllen",
+  ];
+  const numbers = ["Modulleistung", "Wirkleistung", "Scheinleistung"];
+  const header = (
+    <div className="head">
+      <div>
+        <small>SR-017　 /　 Netzanschluss</small>
+        <h1>Agri-PV Sonnenried</h1>
       </div>
-    </Context.Provider>
+      <button onClick={() => open("profile")}>
+        Netze BW · PV ab 135 kW <ChevronRight />
+      </button>
+    </div>
+  );
+  return (
+    <>
+      <nav>
+        <strong>
+          <Layers />
+          Project Pulse
+        </strong>
+        <button
+          className={view !== -2 ? "active" : ""}
+          onClick={() => (pdf ? show(-1) : open("original"))}
+        >
+          <FileText />
+          Netzanfrage
+        </button>
+        <button
+          className={view === -2 ? "active" : ""}
+          onClick={() => show(-2)}
+        >
+          <FolderOpen />
+          Dokumente
+        </button>
+        <button onClick={() => open("profile")}>
+          <ListChecks />
+          Anforderungen
+        </button>
+        <button onClick={() => open("business")}>
+          <Calculator />
+          Modellrechnung
+        </button>
+        <div className="bottom">
+          <button disabled={busy} onClick={reset}>
+            <RotateCcw />
+            Zurücksetzen
+          </button>
+          <small>
+            Demo · Fiktive Daten
+            <br />
+            Keine Einreichung
+          </small>
+        </div>
+      </nav>
+      <main>
+        {header}
+        <div className="workspace">
+          <article>
+            {started && (
+              <div className="tabs">
+                {[
+                  [-1, "Antrag"],
+                  [-3, "Planvergleich"],
+                  [-4, "Feldquellen"],
+                  [-2, "Dokumente"],
+                ].map(([id, title]) => (
+                  <button
+                    key={id}
+                    className={view === id ? "on" : ""}
+                    onClick={() => show(+id)}
+                  >
+                    {title}
+                  </button>
+                ))}
+              </div>
+            )}
+            {view === -2 ? (
+              <div className="list">
+                <h2>
+                  Quelldokumente <small>{docs.length} Dateien</small>
+                </h2>
+                {!started && (
+                  <p>
+                    Vier Agenten prüfen die Unterlagen und füllen das
+                    Originalformular aus. Du entscheidest bei Widersprüchen und
+                    gibst das Paket frei.
+                  </p>
+                )}
+                {docs.map(({ name, i }) => (
+                  <button key={name} onClick={() => show(i)}>
+                    {name.endsWith("pdf") ? (
+                      <FileText className="red" />
+                    ) : (
+                      <FileSpreadsheet className="green" />
+                    )}
+                    <b>{name}</b>
+                    <small>
+                      {
+                        [
+                          "Betreiber & Planung",
+                          "Standort",
+                          "Flächensicherung",
+                          "Anlagenstandort",
+                          "Revision 01",
+                          "Revision 02",
+                          "Leistungsdaten",
+                          "Messung",
+                          "Vertretung",
+                        ][i]
+                      }
+                    </small>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </div>
+            ) : view === -3 && result ? (
+              <div className="list">
+                <small>TECHNISCHE PRÜFUNG</small>
+                <h2>
+                  {choice
+                    ? choice.version + " übernommen"
+                    : "Wie viele Wechselrichter sind geplant?"}
+                </h2>
+                <p>
+                  {result.conflict
+                    ? "Die beiden Planungsstände weichen voneinander ab."
+                    : "Die Stückzahlen stimmen überein."}{" "}
+                  Die Auswahl bestimmt Wirk- und Scheinleistung.
+                </p>
+                <div className="compare">
+                  {result.plans.map((p) => (
+                    <section key={p.i}>
+                      <button onClick={() => show(p.i)}>
+                        <span className="fullName">{names[p.i]}</span>
+                        <span className="shortName">
+                          Planung {p.version}
+                        </span>{" "}
+                        <ArrowUpRight />
+                      </button>
+                      <small>
+                        {p.date}　/　{p.cell}
+                      </small>
+                      <h1>{p.count} Stück</h1>
+                      <Table
+                        rows={data[p.i].filter((f) =>
+                          ["Module", "Wechselrichter", "Typ"].includes(f.key),
+                        )}
+                      />
+                      <button
+                        className={p.i === 5 ? "primary" : "secondary"}
+                        disabled={busy || done || choice?.i === p.i}
+                        onClick={() => process(p.i)}
+                      >
+                        {choice?.i === p.i
+                          ? "Bestätigt"
+                          : p.version + " übernehmen"}
+                      </button>
+                    </section>
+                  ))}
+                </div>
+                {!result.errors.some((e) => /Revision|Zertifikat/.test(e)) && (
+                  <p>
+                    <b>Empfehlung · V2</b> ist die jüngere Revision. Der
+                    Wechselrichtertyp stimmt mit dem Einheitenzertifikat
+                    überein.
+                  </p>
+                )}
+              </div>
+            ) : view === -4 && result ? (
+              <div className="list">
+                <h2>Feldquellen</h2>
+                {Object.entries(result.fields).map(([k, f]) => (
+                  <button key={k} onClick={() => open(k)}>
+                    <b>{k}</b>
+                    {f.value}
+                    <ChevronRight />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <>
+                {!started && (
+                  <button onClick={() => show(-2)}>← Alle Dokumente</button>
+                )}
+                <Viewer
+                  key={view + decision}
+                  index={view}
+                  pdf={pdf}
+                  result={result}
+                  inspect={open}
+                />
+              </>
+            )}
+          </article>
+          <aside>
+            <h2>Agentenaktivität</h2>
+            {(
+              [
+                ["Data Extraction Agent", ScanText],
+                ["Requirements Agent", ListChecks],
+                ["Validation Agent", ShieldCheck],
+                ["Application Agent", FileOutput],
+              ] as const
+            ).map(([title, Icon], i) => {
+              const waiting = i === 2 && started && !result.valid,
+                active = step === i,
+                complete = busy
+                  ? i < step
+                  : started && ((!waiting && i !== 3) || (i === 3 && done));
+              return (
+                <div
+                  key={title}
+                  className="agent"
+                  title={
+                    active
+                      ? "In Arbeit"
+                      : complete
+                        ? "Abgeschlossen"
+                        : waiting
+                          ? "Klärung erforderlich"
+                          : "Ausstehend"
+                  }
+                >
+                  <Icon />
+                  <div>
+                    <b>{title}</b>
+                    <small>
+                      {active
+                        ? "In Arbeit · " +
+                          (i === 0 ? count + " Dateien gelesen" : title)
+                        : started || complete
+                          ? states[i]
+                          : [
+                              "PDF, Excel und CSV auslesen",
+                              "Pflichtangaben und Anlagen bestimmen",
+                              "Versionen und Flurstücke abgleichen",
+                              "Formular und ZIP erstellen",
+                            ][i]}
+                    </small>
+                  </div>
+                  {active ? (
+                    <LoaderCircle className="spin" />
+                  ) : waiting ? (
+                    <AlertCircle className="amber" />
+                  ) : complete ? (
+                    <Check className="green" />
+                  ) : (
+                    <span />
+                  )}
+                </div>
+              );
+            })}
+            {error && <p className="red">{error}</p>}
+            {!started ? (
+              <>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => process()}
+                >
+                  {busy
+                    ? "Verarbeitung läuft …"
+                    : "Netzanschlussantrag automatisch erstellen"}
+                  <ArrowRight />
+                </button>
+                <label>
+                  <input
+                    disabled={busy}
+                    type="checkbox"
+                    checked={missing}
+                    onChange={() => {
+                      omit(!missing);
+                      show(-2);
+                    }}
+                  />{" "}
+                  Fehlerfall ohne Pachtvertrag
+                </label>
+              </>
+            ) : (
+              <>
+                {result.errors.map((e) => (
+                  <p key={e} className="red">
+                    {e}
+                  </p>
+                ))}
+                {missing && (
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => process(choice?.i, true)}
+                  >
+                    Pachtvertrag ergänzen
+                  </button>
+                )}
+                {!choice ? (
+                  <button className="secondary" onClick={() => show(-3)}>
+                    Expertenentscheidung erforderlich
+                  </button>
+                ) : (
+                  <button onClick={() => show(-3)}>
+                    Planung {choice.version} · Vergleich öffnen <ChevronRight />
+                  </button>
+                )}
+                <div className="metrics">
+                  {numbers.map((k, i) => (
+                    <button
+                      key={k}
+                      disabled={!result.fields[k]}
+                      onClick={() => open(k)}
+                    >
+                      {k}
+                      <b>
+                        {result.fields[k]
+                          ? Number(result.fields[k].value).toLocaleString(
+                              "de-DE",
+                            )
+                          : "–"}{" "}
+                        {["kWp", "kW", "kVA"][i]}
+                      </b>
+                    </button>
+                  ))}
+                </div>
+                {zip ? (
+                  <button
+                    className="primary"
+                    onClick={() => save(zip, "SR-017.zip")}
+                  >
+                    <Download />
+                    Antragspaket herunterladen
+                  </button>
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={!result.valid || busy}
+                    onClick={() => {
+                      confirm(false);
+                      open("review");
+                    }}
+                  >
+                    <Lock />
+                    Fachfreigabe prüfen
+                  </button>
+                )}
+                <small>
+                  {done
+                    ? "Intern freigegeben · ohne Unterschrift"
+                    : result.valid
+                      ? "Entwurf bereit · Fachfreigabe offen"
+                      : "Freigabe bis zur Klärung gesperrt"}
+                </small>
+              </>
+            )}
+            <footer>
+              Regelbasierte Verarbeitung im Browser. Keine Datenübertragung an
+              KI-Dienste.
+            </footer>
+          </aside>
+        </div>
+      </main>
+      {modal && (
+        <dialog
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
+          onCancel={() => open("")}
+        >
+          <button
+            className="close"
+            aria-label="Schließen"
+            onClick={() => open("")}
+          >
+            <X />
+          </button>
+          {modal === "original" ? (
+            <>
+              <h2>Netzanfrage</h2>
+              <p>
+                Die Netzanfrage entsteht aus den Quelldokumenten. Zwei
+                Planungsstände werden vor der Freigabe abgeglichen.
+              </p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => process()}
+              >
+                Netzanschlussantrag automatisch erstellen
+              </button>
+            </>
+          ) : modal === "business" ? (
+            <Business />
+          ) : modal === "profile" ? (
+            <>
+              <h2>Anforderungsprofil</h2>
+              <p>{profile.version}</p>
+              <a href={profile.source} target="_blank" rel="noreferrer">
+                Originalformular · Stand 06/2025 ↗
+              </a>
+              <h3>Prüfumfang im Musterfall</h3>
+              {result ? (
+                <div className="checks">
+                  {result.checklist.required.map((k) => (
+                    <div key={k}>
+                      {k}
+                      <b>
+                        {result.checklist.missing.includes(k)
+                          ? "Fehlt"
+                          : k === "Wechselrichter" && !choice
+                            ? "Klärung"
+                            : "Vorhanden"}
+                      </b>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p>{profile.required.join(", ")}</p>
+              )}
+              <h3>Anlagen</h3>
+              <p>
+                Lageplan mit Standort und Koordinaten · Flächensicherung bei
+                Freiflächen.{" "}
+                {missing ? "Pachtvertrag fehlt." : "Pachtvertrag vorhanden."}
+              </p>
+              <h3>Bedingte Angaben</h3>
+              <p>
+                Keine Bestandsanlage, kein Speicher, kein bestehender
+                Netzanschluss. Antrag durch den Betreiber. Persönliche
+                Erklärungen und Unterschrift bleiben offen.
+              </p>
+              <details>
+                <summary>Weitere Felder und Erklärungen</summary>
+                {Object.entries(profile.conditionalFields).map(
+                  ([id, label]) => (
+                    <small key={id}>
+                      S. {id[0]} · {label}
+                    </small>
+                  ),
+                )}
+              </details>
+              <h3>Spätere Phase</h3>
+              <p>{profile.later.join(" · ")}</p>
+            </>
+          ) : modal === "review" ? (
+            <>
+              <h2>Fachliche Freigabe</h2>
+              <p>
+                SR-017 · {choice?.version} · {choice?.count} Wechselrichter
+              </p>
+              {numbers.map((k) => (
+                <p key={k}>
+                  {k} · {result?.fields[k].formula} = {result?.fields[k].value}
+                </p>
+              ))}
+              <p>
+                Interne Freigabe des fiktiven Pakets. Keine Unterschrift, keine
+                Einreichung.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={() => confirm(!confirmed)}
+                />{" "}
+                Ich habe Antrag und Nachweise geprüft.
+              </label>
+              <button
+                className="primary"
+                disabled={!confirmed || busy}
+                onClick={release}
+              >
+                Fachlich freigeben
+              </button>
+            </>
+          ) : (
+            field && (
+              <>
+                <h2>{modal}</h2>
+                <p>
+                  {field.formula} {field.value}
+                </p>
+                {field.sources.map((f) => (
+                  <button
+                    className="citation"
+                    key={f.location}
+                    onClick={() => {
+                      show(f.file);
+                      open("");
+                    }}
+                  >
+                    {names[f.file]} · {f.version}
+                    <br />
+                    {f.location} · {f.key} · {f.value} ↗
+                  </button>
+                ))}
+              </>
+            )
+          )}
+        </dialog>
+      )}
+    </>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
