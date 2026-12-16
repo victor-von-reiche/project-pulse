@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DecodedStreamObject
 
 
 def check_package(path, version):
@@ -41,7 +42,23 @@ def check_package(path, version):
         assert version in archive.read("Intern/Freigabe.txt").decode()
         assert "Anlagenplanung_" + version + ".xlsx" in refs
         assert "Projekt!C11" in refs
-        assert "Einheitenzertifikat.pdf" in refs
+        assert (
+            "Einheitenzertifikat.pdf · V1 · S. 2 · AC je Einheit (kW)" in refs
+        )
+        for name, count in (
+            ("Pachtvertrag", 3),
+            ("Einheitenzertifikat", 2),
+            ("Lageplan", 1),
+            ("Vollmacht", 1),
+            ("Messkonzept", 1),
+        ):
+            pages = PdfReader(
+                BytesIO(archive.read("Intern/Quellen/" + name + ".pdf"))
+            ).pages
+            assert len(pages) == count
+            for page in pages:
+                body = page.extract_text()
+                assert "FIKTIV" in body and "Netze BW" not in body
         for n in (
             ["2200", "2640", "2400"]
             if version == "V1"
@@ -140,7 +157,11 @@ def exercise(page, version, missing):
     assert "Fachfreigabe offen" in page.locator(".agent").last.inner_text()
     page.locator('[title="Wirkleistung"]').click()
     assert "Projekt!C11" in page.locator("dialog").inner_text()
-    page.keyboard.press("Escape")
+    page.locator("dialog .citation").filter(
+        has_text="Einheitenzertifikat.pdf"
+    ).click()
+    page.locator(".tools").filter(has_text="2/2").wait_for()
+    click("Antrag")
     page.get_by_label("Weiter").click()
     page.locator('[title="Hinweis"]').wait_for()
     page.get_by_label("Vergrößern").click()
@@ -161,6 +182,20 @@ def exercise(page, version, missing):
     assert page.locator(".list>button").count() == 9
 
 
+def changed_rating(source):
+    """Change only the active power entry on the certificate's second page."""
+    writer = PdfWriter(clone_from=BytesIO(source))
+    page = writer.pages[1]
+    content = page.get_contents().get_data()
+    assert content.count(b": 200)") == 1
+    stream = DecodedStreamObject()
+    stream.set_data(content.replace(b": 200)", b": 201)"))
+    page.replace_contents(stream)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
 def verify():
     """Run the application without any external data service."""
     with sync_playwright() as pw:
@@ -171,6 +206,13 @@ def verify():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(os.environ["PULSE_TEST_URL"])
         page.locator(".list").wait_for()
+        assert "Modellrechnung" not in page.locator("nav").inner_text()
+        page.get_by_text("Pachtvertrag.pdf", exact=True).click()
+        page.locator(".tools").filter(has_text="1/3").wait_for()
+        for number in [2, 3]:
+            page.get_by_label("Weiter").click()
+            page.locator(".tools").filter(has_text=f"{number}/3").wait_for()
+        page.get_by_text("Alle Dokumente", exact=False).click()
         exercise(page, "V1", True)
         page.context.set_offline(True)
         page.goto(Path("docs/Project-Pulse.html").resolve().as_uri())
@@ -193,6 +235,22 @@ def verify():
                 assert not page.locator("canvas").count()
                 assert page.locator("aside .primary").is_disabled()
                 assert page.locator("aside p.red").count() > 0
+            certificate = Path(
+                "frontend/src/grid/files/Einheitenzertifikat.pdf"
+            ).read_bytes()
+            target.write_bytes(
+                html.replace(
+                    b64encode(certificate),
+                    b64encode(changed_rating(certificate)),
+                )
+            )
+            page.goto(target.as_uri() + "?rating")
+            page.locator("aside .primary").click()
+            page.get_by_text("V2 übernehmen").click()
+            page.get_by_text(
+                "AC je Einheit (kW) weicht vom Zertifikat ab"
+            ).wait_for()
+            assert page.locator("aside .primary").is_disabled()
         assert not errors, errors
         browser.close()
         print("Browser and package checks passed")

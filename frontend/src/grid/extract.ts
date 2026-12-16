@@ -33,6 +33,8 @@ export type Fact = {
   value: string;
   file: number;
   location: string;
+  page?: number;
+  note?: string;
   version: string;
 };
 export type Records = Fact[][];
@@ -60,15 +62,22 @@ function sheet(bytes: Uint8Array) {
       c.getAttribute("r"),
       c.getAttribute("t") === "s"
         ? strings[Number(c.textContent)]
-        : c.textContent!,
+        : (c.querySelector("v")?.textContent ?? c.textContent!),
     ]),
   );
   return [...cells.keys()]
-    .filter((k) => k?.startsWith("B") && Number(k.slice(1)) >= 6)
+    .filter(
+      (k) =>
+        k?.startsWith("B") &&
+        Number(k.slice(1)) >= 6 &&
+        cells.get(k) &&
+        cells.has("C" + k.slice(1)),
+    )
     .map((k) => [
       cells.get(k)!,
       cells.get("C" + k!.slice(1)) || "",
       "Projekt!C" + k!.slice(1),
+      cells.get("D" + k!.slice(1)) || "",
     ]);
 }
 export async function extract(
@@ -82,20 +91,34 @@ export async function extract(
       .trim()
       .split(/\r?\n/)
       .slice(1)
-      .map((line, i) => [...line.split(";"), "Zeile " + (i + 2)]);
+      .map((line, i) => [
+        ...line.split(";", 2),
+        "Zeile " + (i + 2),
+        line.split(";")[2] ?? "",
+      ]);
   else {
     const pdf = await readPDF(bytes);
-    const page = await pdf.getPage(1);
-    const text = await page.getTextContent();
-    rows = text.items.flatMap((item) =>
-      "str" in item && item.str.includes(" = ")
-        ? [[...item.str.split(" = "), "S. 1 · " + item.str.split(" = ")[0]]]
-        : [],
-    );
-    await pdf.destroy();
+    rows = [];
+    try {
+      for (let number = 1; number <= pdf.numPages; number++) {
+        const page = await pdf.getPage(number);
+        const text = await page.getTextContent();
+        for (const item of text.items) {
+          if (!("str" in item)) continue;
+          const match = item.str.trim().match(/^([^:]{1,36}):\s+(.+)$/);
+          if (!match) continue;
+          const [, key, value] = match;
+          rows.push([key, value, "S. " + number + " · " + key, String(number)]);
+        }
+      }
+    } finally {
+      await pdf.destroy();
+    }
   }
   const version = rows.find((r) => r[0] === "Version")?.[1] || "";
-  return rows.map(([key, value, location]) => ({
+  return rows.map(([key, value, location, context]) => ({
+    page: names[file].endsWith(".pdf") ? Number(context) : undefined,
+    note: names[file].endsWith(".pdf") ? undefined : context,
     key: key.trim(),
     value: value.trim().normalize("NFC"),
     file,

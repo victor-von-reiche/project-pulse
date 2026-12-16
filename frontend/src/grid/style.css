@@ -690,3 +690,26 @@ dialog::backdrop {
   grid-template-rows: 0fr;
   transition-delay: 0.26s;
 }
+.sheet:has(.records) {
+  padding: 1.2em;
+}
+.records {
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+  table-layout: fixed;
+}
+.records td:first-child,
+.records th:first-child {
+  width: 18%;
+}
+.records thead,
+.records .section {
+  background: #233b52;
+  color: white;
+}
+.records .section td:first-child {
+  color: white;
+}
+.records tr:nth-child(even):not(.section, .highlight) {
+  background: #f0f4f7;
+}

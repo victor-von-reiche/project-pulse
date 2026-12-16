@@ -11,18 +11,53 @@ export function save(bytes: Uint8Array, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-export function Table({ rows }: { rows: Fact[] }) {
+export function Table({
+  rows,
+  document = false,
+}: {
+  rows: Fact[];
+  document?: boolean;
+}) {
   return (
-    <table>
+    <table className={document ? "records" : undefined}>
+      {document && (
+        <thead>
+          <tr>
+            <th>Fundstelle</th>
+            <th>Merkmal</th>
+            <th>Angabe</th>
+            <th>Bezug</th>
+          </tr>
+        </thead>
+      )}
       <tbody>
         {rows.map((f) => (
           <tr
             key={f.location}
-            className={f.key === "Wechselrichter" ? "highlight" : ""}
+            className={
+              f.key === "Wechselrichter"
+                ? "highlight"
+                : document &&
+                    [
+                      "Leistungsbilanz",
+                      "Planvermerk",
+                      "Flächensicherung",
+                    ].includes(f.key)
+                  ? "section"
+                  : ""
+            }
           >
             <td data-cell={f.location.split("!").pop()}>{f.location}</td>
             <td>{f.key}</td>
-            <th>{f.value}</th>
+            <th>
+              {f.key === "Verhältnis DC / AC"
+                ? Number(f.value).toLocaleString("de-DE", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })
+                : f.value}
+            </th>
+            {document && <td>{f.note}</td>}
           </tr>
         ))}
       </tbody>
@@ -34,15 +69,18 @@ export function Viewer({
   pdf,
   result,
   inspect,
+  initialPage,
 }: {
   index: number;
+  initialPage: number;
   pdf?: Uint8Array;
   result?: Result;
   inspect: (key: string) => void;
 }) {
   const bytes = index < 0 ? pdf! : files[index],
     name = index < 0 ? "Anfrage.pdf" : names[index];
-  const [page, go] = useState(1),
+  const [page, go] = useState(initialPage),
+    [pages, setPages] = useState(1),
     [zoom, scale] = useState(100),
     [rows, set] = useState<Fact[]>([]),
     [error, fail] = useState(false);
@@ -56,6 +94,7 @@ export function Viewer({
       }
       const doc = await readPDF(bytes);
       try {
+        if (active) setPages(doc.numPages);
         const p = await doc.getPage(page);
         if (!active) return;
         const viewport = p.getViewport({ scale: 1800 / p.view[2] });
@@ -85,7 +124,7 @@ export function Viewer({
     <>
       <div className="tools">
         <strong>{name}</strong>
-        {index < 0 && (
+        {pages > 1 && (
           <>
             <button
               aria-label="Zurück"
@@ -94,10 +133,10 @@ export function Viewer({
             >
               <ChevronLeft />
             </button>
-            {page}/3
+            {page}/{pages}
             <button
               aria-label="Weiter"
-              disabled={page === 3}
+              disabled={page === pages}
               onClick={() => go(page + 1)}
             >
               <ChevronRight />
@@ -134,7 +173,13 @@ export function Viewer({
           {error ? (
             "Vorschau nicht verfügbar"
           ) : rows.length ? (
-            <Table rows={rows} />
+            <>
+              <div className="tools">
+                <strong>{name.replace(/\.\w+$/, "")}</strong>
+                <small>Fiktives Muster · SR-017</small>
+              </div>
+              <Table rows={rows} document />
+            </>
           ) : (
             <canvas ref={canvas} />
           )}

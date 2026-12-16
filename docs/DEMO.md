@@ -19,7 +19,7 @@ The extraction component reads text PDFs, a semicolon-delimited CSV and the firs
 
 The rotating indicator follows the active operation. Deliberate display intervals make each stage visible, including the separate draft and packaging stages. These intervals are presentation timings, not measured processing times.
 
-Processing is deterministic. No LLM is used. This bounded example has structured labels. Scanned documents, arbitrary uploads, semantic contract analysis, signature verification, registry lookups and live submissions are outside scope. Restoring the lease reads the bundled PDF again. The calculator multiplies the difference in minutes by volume and divides by 60. Workdays use eight hours. Hourly cost estimates capacity value and system cost is deducted separately.
+Processing is deterministic. No LLM is used. This bounded example has structured labels. Scanned documents, arbitrary uploads, semantic contract analysis, signature verification, registry lookups and live submissions are outside scope. Restoring the lease reads the bundled PDF again. PDF fields retain their source page. The fictional project workbook selects the published operator profile via its identifier.
 
 ## Verification
 

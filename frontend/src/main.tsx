@@ -4,7 +4,6 @@ import {
   Layers,
   FileText,
   FolderOpen,
-  Calculator,
   RotateCcw,
   Check,
   Lock,
@@ -30,64 +29,6 @@ import { approve, fill } from "./grid/application";
 import { Viewer, Table, save } from "./grid/Viewer";
 import profile from "./grid/profile.json";
 
-function Business() {
-  const [inputs, set] = useState([50, 180, 30, 60, 1200]);
-  const [cases, manual, review, rate, cost] = inputs,
-    h = (cases * (manual - review)) / 60;
-  return (
-    <>
-      <h2>Wirtschaftlichkeit</h2>
-      <p>
-        Modellrechnung für einen frei gewählten Zeitraum. Alle Eingaben sind
-        Annahmen.
-      </p>
-      {[
-        "Anträge",
-        "Manuell · Minuten je Antrag",
-        "Mit Fachprüfung · Minuten je Antrag",
-        "Personalkosten · €/h",
-        "Systemkosten · € im Zeitraum",
-      ].map((l, i) => (
-        <label className="number" key={l}>
-          {l}
-          <input
-            type="number"
-            min="0"
-            value={inputs[i]}
-            onChange={(e) =>
-              set(
-                inputs.map((n, j) =>
-                  j === i
-                    ? Math.max(
-                        0,
-                        i === 0 ? Math.floor(+e.target.value) : +e.target.value,
-                      )
-                    : n,
-                ),
-              )
-            }
-          />
-        </label>
-      ))}
-      {[
-        "Freigesetzte Stunden",
-        "Arbeitstage à 8 Stunden",
-        "Kapazitätswert (€)",
-        "Abzüglich Systemkosten (€)",
-      ].map((l, i) => (
-        <div className="number" key={l}>
-          {l}
-          <b>
-            {[h, h / 8, h * rate, h * rate - cost][i].toLocaleString("de-DE", {
-              maximumFractionDigits: 2,
-            })}
-          </b>
-        </div>
-      ))}
-      <p>Freie Kapazität ist keine garantierte Kostensenkung.</p>
-    </>
-  );
-}
 function summary(rows: Records[number]) {
   const fact = rows.find(
     (f) =>
@@ -113,7 +54,8 @@ function App() {
     [result, setResult] = useState<Result>(),
     [pdf, setPdf] = useState<Uint8Array>(),
     [zip, setZip] = useState<Uint8Array>(),
-    [view, show] = useState(-2),
+    [view, setView] = useState(-2),
+    [sourcePage, setSourcePage] = useState(1),
     [step, setStep] = useState(-1),
     [missing, omit] = useState(false),
     [modal, open] = useState(""),
@@ -139,6 +81,10 @@ function App() {
   const docs = names
     .map((name, i) => ({ name, i }))
     .filter((d) => !missing || d.i !== 2);
+  function show(index: number, page = 1) {
+    setSourcePage(page);
+    setView(index);
+  }
   function reset() {
     setData([]);
     setResult(undefined);
@@ -211,13 +157,17 @@ function App() {
       let checklist = result?.checklist;
       if (!checklist || restore) {
         run(1);
-        const operator = rows[0].find((f) => f.key === "Netzbetreiber")?.value;
+        const operator = rows[0].find(
+          (f) => f.key === "Netzbetreiberprofil",
+        )?.value;
         await progress(
           "Netzbetreiberprofil laden",
           operator || "Netzbetreiber fehlt",
           1100,
         );
-        const model = new Map([["Netze BW", profile]]).get(operator ?? "");
+        const model = new Map([[profile.version.split("/")[0], profile]]).get(
+          operator ?? "",
+        );
         if (!model) throw Error("Kein passendes Netzbetreiberprofil");
         await progress(
           "Pflichtangaben bestimmen",
@@ -332,10 +282,6 @@ function App() {
         <button onClick={() => open("profile")}>
           <ListChecks />
           Anforderungen
-        </button>
-        <button onClick={() => open("business")}>
-          <Calculator />
-          Modellrechnung
         </button>
         <div className="bottom">
           <button disabled={busy} onClick={reset}>
@@ -495,7 +441,8 @@ function App() {
                   <button onClick={() => show(-2)}>← Alle Dokumente</button>
                 )}
                 <Viewer
-                  key={view + decision}
+                  key={view + decision + "/" + sourcePage}
+                  initialPage={sourcePage}
                   index={view}
                   pdf={pdf}
                   result={result}
@@ -767,8 +714,6 @@ function App() {
                 Netzanschlussantrag automatisch erstellen
               </button>
             </>
-          ) : modal === "business" ? (
-            <Business />
           ) : modal === "profile" ? (
             <>
               <h2>Anforderungsprofil</h2>
@@ -864,7 +809,7 @@ function App() {
                     className="citation"
                     key={f.location}
                     onClick={() => {
-                      show(f.file);
+                      show(f.file, f.page);
                       open("");
                     }}
                   >

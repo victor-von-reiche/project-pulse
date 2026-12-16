@@ -1,8 +1,16 @@
-Merkmal;Angabe
-Projekt;SR-017
-Version;V1
-Flurstücke;174/2, 175/1
-Gemarkung;Sonnenried Nord
-Koordinaten;48.7200 N, 9.3500 E
-Standort;70000 Sonnenried
-Bauart;Freifläche
+Merkmal;Angabe;Bezug
+Dokument;Fiktives Flächenverzeichnis;Kein Katasterauszug
+Projekt;SR-017;Agri-PV Sonnenried
+Version;V1;Flächenplanung
+Stand;18.11.2026;LP-01
+Gemarkung;Sonnenried Nord;Liegenschaften
+Flur;03;Katasterbezirk
+Flurstücke;174/2, 175/1;Pachtvertrag PV 17/26
+Teilfläche A (m²);32500;West
+Teilfläche B (m²);32500;Ost
+Gesamtfläche (ha);6,50;Grundstücksfläche
+Koordinaten;48.7200 N, 9.3500 E;WGS 84 / Flächenmitte
+Standort;70000 Sonnenried;Anlagenstandort
+Bauart;Freifläche;Agri-PV
+Nutzungsart;Ackerland;Landwirtschaftliche Mitnutzung
+Erschließung;Wirtschaftsweg 180;Zufahrt Süd

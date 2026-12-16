@@ -16,7 +16,7 @@ Nine files describe one solar project. Two spreadsheets disagree about the inver
 
 The ZIP separates operator documents (`Netzbetreiber/`, including only the confirmed plan) from internal evidence (`Intern/`, including both revisions, the validation report, field sources and approval record).
 
-The German demo runs locally in the browser with synthetic records. No login, API key, external inference or submission. The internal approval has no legal effect. The economic calculator uses editable assumptions.
+The German demo runs locally in the browser with synthetic records. No login, API key, external inference or submission. The internal approval has no legal effect.
 
 ## Run locally
 

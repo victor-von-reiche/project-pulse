@@ -101,7 +101,7 @@ export async function validate(
     [1, "Bauart", "Freifläche"],
     [7, "Messkonzept", "1"],
     [7, "Speicher", "Nein"],
-    [0, "Netzbetreiber", "Netze BW"],
+    [0, "Netzbetreiberprofil", profile.version.split("/")[0]],
     [8, "Auftraggeber", get(0, "Betreiber")],
     [8, "Bevollmächtigt", get(0, "Planer")],
   ] as const)
