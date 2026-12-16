@@ -1,6 +1,8 @@
-# Project Pulse
+# Portfolio Intelligence · Archived proof of concept
 
-**[Try the interactive Agri-PV demo →](https://victor-von-reiche.github.io/project-pulse/)** · No installation, login or API key. German interface, fictional data.
+This standalone experiment explored how agents coordinate document requests and follow up across a renewable energy portfolio. Development has ended. The [current Project Pulse repository](https://github.com/victor-von-reiche/project-pulse) focuses on preparing a single grid application.
+
+**[Download the archived offline demo](https://raw.githubusercontent.com/victor-von-reiche/project-pulse/portfolio-intelligence/docs/Project-Pulse.html)** · Save the file as HTML and open it in a browser. German interface, fictional data. No installation, login or API key.
 
 A grid operator needs two documents. The site plan is on file. The inverter data sheet is missing. Five agents coordinate the request, chase the missing document and prepare the reply. The engineer checks both technical records and authorizes one simulated send.
 
@@ -19,9 +21,9 @@ A grid operator needs two documents. The site plan is on file. The inverter data
 
 [Offline HTML](docs/Project-Pulse.html) · [Local setup](#quick-start) · [Security](docs/SECURITY.md)
 
-The public demo runs a deterministic workflow in browser memory. Reloading restarts it. No email, file upload, model call or database write occurs. The technical records are fictional text excerpts. The completeness check matches document types, project references and nonempty content. Technical validity remains a human decision.
+The archived HTML demo runs a deterministic workflow in browser memory. Reloading restarts it. No email, file upload, model call or database write occurs. The technical records are fictional text excerpts. The completeness check matches document types, project references and nonempty content. Technical validity remains a human decision.
 
-**Portfolio** opens a separate ten-site sample with eight additional recorded cases. Its data is read-only on GitHub Pages. The local FastAPI application supports persistent portfolio changes, review queues, scheduled monitoring and simulated receipts. Use the sidebar to return to the guided case.
+**Portfolio** opens a separate ten-site sample with eight additional recorded cases. Its data is read-only in the offline demo. The local FastAPI application supports persistent portfolio changes, review queues, scheduled monitoring and simulated receipts. Use the sidebar to return to the guided case.
 
 <details>
 <summary><strong>See the four working views</strong> · Activity, grid map, human approval and time comparison</summary>
@@ -54,7 +56,7 @@ The illustrative estimate excludes waiting time, exceptions and rework. Validate
 
 ## Quick start
 
-Install Docker with Compose v2 or later. On macOS, double-click [start.command](start.command). On Linux or macOS, run the launcher from this directory.
+Check out the `portfolio-intelligence` branch and install Docker with Compose v2 or later. On macOS, double-click [start.command](start.command). On Linux or macOS, run the launcher from this directory.
 
 ```sh
 ./start.command
@@ -153,7 +155,7 @@ The test suite resets the designated test database. Use an isolated database who
 
 ## Operating limits
 
-This MVP is ready for local evaluation. It handles plain-text messages via REST and manually entered text documents. One incoming message creates at most one primary task and a dependent check. Project names and approved sender addresses are the matching signals. Each task has at most one direct prerequisite. The activity panel shows the most recent 500 accessible events. The audit table retains the full history until a demo reset.
+This archived prototype is for local evaluation only. It handles plain-text messages via REST and manually entered text documents. One incoming message creates at most one primary task and a dependent check. Project names and approved sender addresses are the matching signals. Each task has at most one direct prerequisite. The activity panel shows the most recent 500 accessible events. The audit table retains the full history until a demo reset.
 
 Before a live rollout, validate provider access and SMTP with a test tenant, configure an authenticated mail gateway, review database grants and rehearse delivery reconciliation and backup recovery. The supplied Compose configuration is for local evaluation. See [operating limits](docs/SECURITY.md).
 
