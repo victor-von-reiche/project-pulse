@@ -20,6 +20,7 @@ import {
   AlertCircle,
   X,
   LoaderCircle,
+  Loader,
 } from "lucide-react";
 import "@fontsource-variable/geist/index.css";
 import "./grid/style.css";
@@ -113,14 +114,17 @@ function App() {
     [pdf, setPdf] = useState<Uint8Array>(),
     [zip, setZip] = useState<Uint8Array>(),
     [view, show] = useState(-2),
-    [step, run] = useState(-1),
+    [step, setStep] = useState(-1),
     [missing, omit] = useState(false),
     [modal, open] = useState(""),
     [decision, log] = useState(""),
     [confirmed, confirm] = useState(false),
     [error, fail] = useState(""),
     [current, reading] = useState(-1),
-    [activity, describe] = useState({ task: "", detail: "" }),
+    [finishing, finish] = useState(false),
+    [tasks, setTasks] = useState<
+      { task: string; detail: string; warning: boolean }[]
+    >([]),
     [count, tick] = useState(0);
   const busy = step >= 0,
     started = !!result,
@@ -131,7 +135,7 @@ function App() {
       document
         .querySelector(".agent.running")
         ?.scrollIntoView({ block: "nearest" });
-  }, [step]);
+  }, [step, tasks.length]);
   const docs = names
     .map((name, i) => ({ name, i }))
     .filter((d) => !missing || d.i !== 2);
@@ -149,8 +153,29 @@ function App() {
     fail("");
     tick(0);
   }
-  async function progress(task: string, detail: string, duration: number) {
-    describe({ task, detail });
+  function run(agent: number) {
+    finish(false);
+    setStep(agent);
+    setTasks([]);
+  }
+  async function collapse() {
+    finish(true);
+    await new Promise((resolve) => setTimeout(resolve, 480));
+  }
+  async function progress(
+    task: string,
+    detail: string,
+    duration: number,
+    previousWarning = false,
+  ) {
+    setTasks((previous) => [
+      ...previous.map((row, index) =>
+        previousWarning && index === previous.length - 1
+          ? { ...row, warning: true }
+          : row,
+      ),
+      { task, detail, warning: false },
+    ]);
     await new Promise((resolve) => setTimeout(resolve, duration));
   }
   async function process(selected = 0, restore = false) {
@@ -168,18 +193,20 @@ function App() {
         if (restore) omit(false);
         for (const i of restore ? [2] : docs.map((d) => d.i)) {
           reading(i);
-          const duration = restore ? 1600 : 350;
-          await progress(
-            names[i] + " auslesen",
-            rows.filter((a) => a.length).length + " Dateien gelesen",
-            duration,
-          );
+          await progress(names[i], "Daten auslesen", restore ? 3000 : 680);
           rows[i] = await extract(i);
           setData([...rows]);
           tick(rows.filter((a) => a.length).length);
-          await progress(names[i], summary(rows[i]), duration);
+          setTasks((previous) =>
+            previous.map((row, index) =>
+              index === previous.length - 1
+                ? { ...row, detail: summary(rows[i]) }
+                : row,
+            ),
+          );
         }
         reading(-1);
+        await collapse();
       }
       let checklist = result?.checklist;
       if (!checklist || restore) {
@@ -205,14 +232,17 @@ function App() {
             checklist.conditions.map((c) => c[2]).join(", "),
           1150,
         );
+        await collapse();
       }
       run(2);
       const next = await validate(rows, selected, checklist, progress);
+      await collapse();
       setResult(next);
       show(-3);
       if (next.valid) {
         run(3);
         const output = await fill(next, progress);
+        await collapse();
         setPdf(output);
         show(-1);
       }
@@ -231,7 +261,16 @@ function App() {
     show(-1);
     fail("");
     try {
-      setZip(await approve(data, choice.i, decision, confirmed, pdf, progress));
+      const output = await approve(
+        data,
+        choice.i,
+        decision,
+        confirmed,
+        pdf,
+        progress,
+      );
+      await collapse();
+      setZip(output);
     } catch {
       fail("Paket konnte nicht erstellt werden.");
     } finally {
@@ -504,7 +543,7 @@ function App() {
                   className={"agent" + (active ? " running" : "")}
                   title={status}
                 >
-                  <Icon />
+                  {active ? <LoaderCircle className="spin green" /> : <Icon />}
                   <div aria-live="polite">
                     <b>{title}</b>
                     <small
@@ -518,12 +557,45 @@ function App() {
                     >
                       {status}
                     </small>
-                    {active ? (
-                      <>
-                        <small>{activity.task}</small>
-                        <small>{activity.detail}</small>
-                      </>
-                    ) : (
+                    <div
+                      className={"subtasks" + (finishing ? " closing" : "")}
+                      aria-hidden={!active}
+                    >
+                      <ol>
+                        {active &&
+                          tasks.map(({ task, detail, warning }, index) => {
+                            const pending =
+                              !finishing && index === tasks.length - 1;
+                            return (
+                              <li
+                                key={task}
+                                aria-current={pending ? "step" : undefined}
+                              >
+                                {pending ? (
+                                  <Loader className="task-spinner" />
+                                ) : warning ? (
+                                  <AlertCircle className="amber" />
+                                ) : (
+                                  <Check className="green" />
+                                )}
+                                <div>
+                                  {task}
+                                  {(pending ||
+                                    (i === 0 && index >= tasks.length - 2) ||
+                                    warning) && (
+                                    <small>
+                                      {warning
+                                        ? "Flächennachweis prüfen"
+                                        : detail}
+                                    </small>
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          })}
+                      </ol>
+                    </div>
+                    {!active && (
                       <small>
                         {complete || waiting || blocked
                           ? states[i]
@@ -536,9 +608,7 @@ function App() {
                       </small>
                     )}
                   </div>
-                  {active ? (
-                    <LoaderCircle className="spin green" />
-                  ) : waiting || blocked ? (
+                  {active ? null : waiting || blocked ? (
                     <AlertCircle className="amber" />
                   ) : complete ? (
                     <Check className="green" />

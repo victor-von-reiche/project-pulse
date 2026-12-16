@@ -622,3 +622,71 @@ dialog::backdrop {
     margin: 10px 0;
   }
 }
+.agent.running > svg.spin {
+  color: var(--green);
+  margin-top: 0;
+}
+.subtasks {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s ease;
+}
+.running .subtasks {
+  grid-template-rows: 1fr;
+}
+.subtasks ol {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.subtasks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 7px;
+  font-size: 13px;
+  color: #586961;
+  overflow-wrap: anywhere;
+}
+.subtasks li[aria-current] {
+  color: #17231f;
+  font-weight: 520;
+}
+.subtasks li svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  stroke-width: 2.4;
+}
+.subtasks li small {
+  font-size: 12px;
+}
+.task-spinner {
+  color: #68736f;
+  animation: spin 1s steps(8) infinite;
+}
+.task-spinner path:nth-child(2) {
+  opacity: 0.22;
+}
+.task-spinner path:nth-child(3) {
+  opacity: 0.32;
+}
+.task-spinner path:nth-child(4) {
+  opacity: 0.45;
+}
+.task-spinner path:nth-child(5) {
+  opacity: 0.56;
+}
+.task-spinner path:nth-child(6) {
+  opacity: 0.67;
+}
+.task-spinner path:nth-child(7) {
+  opacity: 0.78;
+}
+.task-spinner path:nth-child(8) {
+  opacity: 0.89;
+}
+.running .subtasks.closing {
+  grid-template-rows: 0fr;
+  transition-delay: 0.26s;
+}

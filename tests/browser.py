@@ -55,6 +55,24 @@ def check_rotation(page, agent):
     ring = page.locator(".agent").nth(agent).locator(".spin")
     ring.wait_for(timeout=18000)
     transform = "el => getComputedStyle(el).transform"
+    panel = page.locator(".agent").nth(agent)
+    task = panel.locator(".task-spinner")
+    task.wait_for()
+    assert page.locator(".subtasks ol:has(li)").count() == 1
+    assert (
+        task.evaluate("el => getComputedStyle(el).color")
+        == "rgb(104, 115, 111)"
+    )
+    phase = task.evaluate(transform)
+    assert phase != "none"
+    page.wait_for_function(
+        """initial => {
+          const el = document.querySelector('.task-spinner');
+          return el && getComputedStyle(el).transform !== initial;
+        }""",
+        arg=phase,
+        timeout=1000,
+    )
     start = ring.evaluate(transform)
     assert start != "none"
     assert (
@@ -90,12 +108,15 @@ def exercise(page, version, missing):
     button.click()
     for agent in range(3):
         check_rotation(page, agent)
+        page.locator(".running li svg.green").first.wait_for(timeout=4000)
+        assert page.locator("li[aria-current=step]").count() == 1
     page.locator(".compare").wait_for(timeout=15000)
     assert (
         "Expertenentscheidung erforderlich"
         in page.locator(".agent").nth(2).inner_text()
     )
     assert "Ausstehend" in page.locator(".agent").nth(3).inner_text()
+    assert page.locator(".subtasks li").count() == 0
     assert "2.640 kVA" in page.locator(".compare").inner_text()
     assert "2.000 kW" in page.locator(".compare").inner_text()
     assert button.is_disabled()

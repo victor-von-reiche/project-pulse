@@ -5,6 +5,7 @@ export type Progress = (
   task: string,
   detail: string,
   duration: number,
+  previousWarning?: boolean,
 ) => Promise<void>;
 export function requirements(data: Records, operator = profile) {
   const keys = new Set(
@@ -89,6 +90,7 @@ export async function validate(
       ? "Pachtvertrag und Lageplan stimmen überein"
       : "Flächennachweis prüfen",
     1100,
+    errors.length !== beforeLand,
   );
   for (const [i, k, v] of [
     [0, "Speicher", "Nein"],
