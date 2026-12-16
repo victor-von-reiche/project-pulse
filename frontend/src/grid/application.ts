@@ -1,7 +1,7 @@
 import { PDFDocument, PDFName, rgb } from "pdf-lib";
 import { zipSync, strToU8 } from "fflate";
 import { files, names, original, type Records } from "./extract";
-import { validate, type Result } from "./agents";
+import { validate, type Result, type Progress } from "./agents";
 import profile from "./profile.json";
 import boxes from "./widgets.json";
 export const widgets = Object.entries(boxes).map(
@@ -15,7 +15,8 @@ export const widgets = Object.entries(boxes).map(
     height: bottom - y,
   }),
 );
-export async function fill(result: Result) {
+export async function fill(result: Result, progress: Progress) {
+  await progress("Originalformular laden", profile.version, 700);
   const source = await PDFDocument.load(original);
   const pdf = await PDFDocument.create();
   for (const page of await pdf.copyPages(source, source.getPageIndices()))
@@ -23,7 +24,7 @@ export async function fill(result: Result) {
 
   pdf.catalog.delete(PDFName.of("Names"));
   pdf.catalog.delete(PDFName.of("OpenAction"));
-  pdf.getPages().forEach((page, i) => {
+  for (const [i, page] of pdf.getPages().entries()) {
     page.node.delete(PDFName.of("Annots"));
     const height = page.getHeight();
     page.drawText("DEMO · NICHT EINREICHEN", {
@@ -35,6 +36,12 @@ export async function fill(result: Result) {
     for (const box of widgets.filter((b) => b.page === i + 1)) {
       const field = result.fields[box.key];
       if (!field) continue;
+      if (["1.1", "1.6", "1.19", "1.31", "2.1"].includes(box.id))
+        await progress(
+          "Seite " + (i + 1) + " · " + box.key + " übertragen",
+          field.value + (box.key === "Modulleistung" ? " kWp" : ""),
+          700,
+        );
       const text = box.width < 12 ? "X" : field.value;
       const size =
         box.width < 12 ? 9 : Math.min(10, box.width / (text.length * 0.59));
@@ -48,7 +55,12 @@ export async function fill(result: Result) {
         color: rgb(0.01, 0.27, 0.25),
       });
     }
-  });
+  }
+  await progress(
+    "PDF-Entwurf erstellen",
+    pdf.getPageCount() + " Seiten · zur Fachprüfung",
+    800,
+  );
   return pdf.save();
 }
 export async function approve(
@@ -56,11 +68,23 @@ export async function approve(
   selected: number,
   decision: string,
   confirmed: boolean,
+  draft: Uint8Array,
+  progress: Progress,
 ) {
-  const result = validate(data, selected);
+  await progress("Freigabe und Pflichtangaben prüfen", profile.version, 1000);
+  const result = await validate(data, selected);
   if (!result.valid || !confirmed || !decision)
     throw Error("Fachfreigabe gesperrt");
   const timestamp = new Date().toISOString();
+  await progress("Antragsunterlagen zusammenstellen", names[selected], 1100);
+  const application = Object.fromEntries(
+    [2, 3, selected].map((i) => ["Netzbetreiber/" + names[i], files[i]]),
+  );
+  await progress(
+    "Interne Nachweise archivieren",
+    "Beide Revisionen · Quellen und Freigabe",
+    1100,
+  );
   const list = Object.entries(result.fields).map(([key, f]) =>
     [
       key,
@@ -94,17 +118,24 @@ export async function approve(
     "Wirkleistung " + result.fields.Wirkleistung.value + " kW",
     "Scheinleistung " + result.fields.Scheinleistung.value + " kVA",
     "Prüfumfang: " + result.checklist.required.join(", "),
+    "Anschlusswerte im Demofall aus summierten Wechselrichterleistungen.",
     "Keine Netzberechnung. Keine Signatur. Keine Einreichung.",
     "Persönliche Erklärungen und Unterschrift bleiben offen.",
   ];
+  await progress(
+    "ZIP-Paket erstellen",
+    "Netzbetreiber und interne Dokumentation getrennt",
+    850,
+  );
   return zipSync(
     {
-      "Anfrage.pdf": await fill(result),
-      "Validierung.txt": strToU8(report.join("\n")),
-      "Quellen.csv": strToU8(
+      "Netzbetreiber/Anfrage.pdf": draft,
+      ...application,
+      "Intern/Validierung.txt": strToU8(report.join("\n")),
+      "Intern/Quellen.csv": strToU8(
         "\ufeffFeld;Wert;Berechnung;Fundstellen\n" + list.join("\n"),
       ),
-      "Freigabe.txt": strToU8(
+      "Intern/Freigabe.txt": strToU8(
         [
           "SR-017 · Simulation · Fachprüfung",
           ...result.plans.map(
@@ -115,7 +146,9 @@ export async function approve(
           "Ohne rechtsverbindliche Wirkung.",
         ].join("\n"),
       ),
-      ...Object.fromEntries(names.map((n, i) => ["Quellen/" + n, files[i]])),
+      ...Object.fromEntries(
+        names.map((n, i) => ["Intern/Quellen/" + n, files[i]]),
+      ),
     },
     { level: 4 },
   );

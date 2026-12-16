@@ -16,16 +16,29 @@ def check_package(path, version):
     with ZipFile(path) as archive:
         assert archive.testzip() is None
         for file in Path("frontend/src/grid/files").iterdir():
-            assert archive.read("Quellen/" + file.name) == file.read_bytes()
-        reader = PdfReader(BytesIO(archive.read("Anfrage.pdf")))
+            assert (
+                archive.read("Intern/Quellen/" + file.name)
+                == file.read_bytes()
+            )
+        external = {
+            n for n in archive.namelist() if n.startswith("Netzbetreiber/")
+        }
+        assert external == {
+            "Netzbetreiber/Anfrage.pdf",
+            "Netzbetreiber/Pachtvertrag.pdf",
+            "Netzbetreiber/Lageplan.pdf",
+            f"Netzbetreiber/Anlagenplanung_{version}.xlsx",
+        }
+        assert len(archive.namelist()) == 16
+        reader = PdfReader(BytesIO(archive.read("Netzbetreiber/Anfrage.pdf")))
         assert len(reader.pages) == 3
         text = reader.pages[0].extract_text()
         assert "Photovoltaikanlage" in text
         assert "Sonnenried Demo GmbH" in text and "174/2, 175/1" in text
         assert "DEMO" in text
-        report = archive.read("Validierung.txt").decode()
-        refs = archive.read("Quellen.csv").decode()
-        assert version in archive.read("Freigabe.txt").decode()
+        report = archive.read("Intern/Validierung.txt").decode()
+        refs = archive.read("Intern/Quellen.csv").decode()
+        assert version in archive.read("Intern/Freigabe.txt").decode()
         assert "Anlagenplanung_" + version + ".xlsx" in refs
         assert "Projekt!C11" in refs
         assert "Einheitenzertifikat.pdf" in refs
@@ -35,6 +48,26 @@ def check_package(path, version):
             else ["2200", "2200", "2000"]
         ):
             assert n in text and n in report
+
+
+def check_rotation(page, agent):
+    """Confirm that the active green ring rotates between browser frames."""
+    ring = page.locator(".agent").nth(agent).locator(".spin")
+    ring.wait_for(timeout=18000)
+    transform = "el => getComputedStyle(el).transform"
+    start = ring.evaluate(transform)
+    assert start != "none"
+    assert (
+        ring.evaluate("el => getComputedStyle(el).color") == "rgb(6, 97, 72)"
+    )
+    page.wait_for_function(
+        """initial => {
+          const el = document.querySelector('.running .spin');
+          return el && getComputedStyle(el).transform !== initial;
+        }""",
+        arg=start,
+        timeout=1200,
+    )
 
 
 def exercise(page, version, missing):
@@ -55,7 +88,16 @@ def exercise(page, version, missing):
         page.locator("aside input").check()
         assert page.locator(".list>button").count() == 8
     button.click()
-    page.locator(".compare").wait_for()
+    for agent in range(3):
+        check_rotation(page, agent)
+    page.locator(".compare").wait_for(timeout=15000)
+    assert (
+        "Expertenentscheidung erforderlich"
+        in page.locator(".agent").nth(2).inner_text()
+    )
+    assert "Ausstehend" in page.locator(".agent").nth(3).inner_text()
+    assert "2.640 kVA" in page.locator(".compare").inner_text()
+    assert "2.000 kW" in page.locator(".compare").inner_text()
     assert button.is_disabled()
     assert "12 Stück" in page.locator(".compare").inner_text()
     assert "10 Stück" in page.locator(".compare").inner_text()
@@ -66,11 +108,15 @@ def exercise(page, version, missing):
             "document.documentElement.scrollWidth <= innerWidth"
         )
     click(version + " übernehmen")
-    page.locator("canvas").wait_for()
+    page.locator(".agent").nth(2).locator(".spin").wait_for()
     if missing:
+        page.locator("aside p.red").first.wait_for()
         assert button.is_disabled()
         click("Pachtvertrag ergänzen")
         page.get_by_text("9 von 9 Dateien gelesen").wait_for()
+    check_rotation(page, 3)
+    page.locator("canvas").wait_for()
+    assert "Fachfreigabe offen" in page.locator(".agent").last.inner_text()
     page.locator('[title="Wirkleistung"]').click()
     assert "Projekt!C11" in page.locator("dialog").inner_text()
     page.keyboard.press("Escape")
@@ -82,7 +128,9 @@ def exercise(page, version, missing):
     assert page.locator("dialog .primary").is_disabled()
     page.locator("dialog input").check()
     page.locator("dialog .primary").click()
+    check_rotation(page, 3)
     page.get_by_text("Antragspaket herunterladen").wait_for()
+    assert page.locator('.agent[title="Abgeschlossen"]').count() == 4
     with TemporaryDirectory() as folder, page.expect_download() as download:
         button.click()
         path = Path(folder) / "result.zip"
@@ -97,7 +145,7 @@ def verify():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
         page = browser.new_page(locale="de-DE")
-        page.set_default_timeout(10000)
+        page.set_default_timeout(30000)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(os.environ["PULSE_TEST_URL"])
@@ -120,7 +168,8 @@ def verify():
                 page.goto(target.as_uri() + "?" + old.decode())
                 page.locator("aside .primary").click()
                 page.get_by_text("V2 übernehmen").click()
-                page.locator("canvas").wait_for()
+                page.locator("aside p.red").first.wait_for()
+                assert not page.locator("canvas").count()
                 assert page.locator("aside .primary").is_disabled()
                 assert page.locator("aside p.red").count() > 0
         assert not errors, errors

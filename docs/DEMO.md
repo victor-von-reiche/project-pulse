@@ -15,7 +15,9 @@ The [versioned profile](../frontend/src/grid/profile.json) and [widget rectangle
 
 ## Processing and limits
 
-The extraction component reads text PDFs, a semicolon-delimited CSV and the first spreadsheet worksheet with fixed columns. The requirements component derives applicable checks. Validation compares references, revisions, equipment, leaseholder, parcels and ratings. The application component validates again before packaging the form, nine evidence files, validation summary, field provenance and release record. Both versions remain in the evidence directory. The decision record identifies the selected source.
+The extraction component reads text PDFs, a semicolon-delimited CSV and the first spreadsheet worksheet with fixed columns. The requirements component derives applicable checks. Validation compares references, revisions, equipment, leaseholder, parcels and ratings. The validation component pauses for a revision decision. The application component fills the original form only after the decision and successful checks. Internal approval triggers another validation and packages the reviewed PDF bytes. The operator folder contains the form, lease, site plan and confirmed spreadsheet. The internal folder contains all nine sources, validation summary, field provenance and release record. The selected spreadsheet is included as supporting material in this demo.
+
+The rotating indicator follows the active operation. Deliberate display intervals make each stage visible, including the separate draft and packaging stages. These intervals are presentation timings, not measured processing times.
 
 Processing is deterministic. No LLM is used. This bounded example has structured labels. Scanned documents, arbitrary uploads, semantic contract analysis, signature verification, registry lookups and live submissions are outside scope. Restoring the lease reads the bundled PDF again. The calculator multiplies the difference in minutes by volume and divides by 60. Workdays use eight hours. Hourly cost estimates capacity value and system cost is deducted separately.
 

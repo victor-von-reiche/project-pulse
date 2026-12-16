@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Layers,
@@ -87,6 +87,26 @@ function Business() {
     </>
   );
 }
+function summary(rows: Records[number]) {
+  const fact = rows.find(
+    (f) =>
+      f.key ===
+      [
+        "Betreiber",
+        "Flurstücke",
+        "Pächter",
+        "Maßstab",
+        "Wechselrichter",
+        "Wechselrichter",
+        "Typ",
+        "Messkonzept",
+        "Bevollmächtigt",
+      ][rows[0]?.file],
+  );
+  return fact?.value
+    ? fact.key + " · " + fact.value
+    : rows.length + " Datenfelder";
+}
 function App() {
   const [data, setData] = useState<Records>([]),
     [result, setResult] = useState<Result>(),
@@ -99,11 +119,19 @@ function App() {
     [decision, log] = useState(""),
     [confirmed, confirm] = useState(false),
     [error, fail] = useState(""),
+    [current, reading] = useState(-1),
+    [activity, describe] = useState({ task: "", detail: "" }),
     [count, tick] = useState(0);
   const busy = step >= 0,
     started = !!result,
     choice = result?.choice,
     done = !!zip;
+  useEffect(() => {
+    if (busy)
+      document
+        .querySelector(".agent.running")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [step]);
   const docs = names
     .map((name, i) => ({ name, i }))
     .filter((d) => !missing || d.i !== 2);
@@ -121,47 +149,89 @@ function App() {
     fail("");
     tick(0);
   }
+  async function progress(task: string, detail: string, duration: number) {
+    describe({ task, detail });
+    await new Promise((resolve) => setTimeout(resolve, duration));
+  }
   async function process(selected = 0, restore = false) {
     if (busy || done) return;
     fail("");
     confirm(false);
     open("");
+    setPdf(undefined);
+    if (selected && !restore) log(new Date().toISOString());
     try {
-      run(0);
-      tick(0);
-      const rows: Records = [];
-      for (let i = 0; i < names.length; i++) {
-        rows.push(i === 2 && missing && !restore ? [] : await extract(i));
-        tick(rows.filter((a) => a.length).length);
+      const rows: Records = data.length ? [...data] : names.map(() => []);
+      if (!data.length || restore) {
+        run(0);
+        show(-2);
+        if (restore) omit(false);
+        for (const i of restore ? [2] : docs.map((d) => d.i)) {
+          reading(i);
+          const duration = restore ? 1600 : 350;
+          await progress(
+            names[i] + " auslesen",
+            rows.filter((a) => a.length).length + " Dateien gelesen",
+            duration,
+          );
+          rows[i] = await extract(i);
+          setData([...rows]);
+          tick(rows.filter((a) => a.length).length);
+          await progress(names[i], summary(rows[i]), duration);
+        }
+        reading(-1);
       }
-      run(1);
-      await new Promise(requestAnimationFrame);
-      const checklist = requirements(rows);
+      let checklist = result?.checklist;
+      if (!checklist || restore) {
+        run(1);
+        const operator = rows[0].find((f) => f.key === "Netzbetreiber")?.value;
+        await progress(
+          "Netzbetreiberprofil laden",
+          operator || "Netzbetreiber fehlt",
+          1100,
+        );
+        const model = new Map([["Netze BW", profile]]).get(operator ?? "");
+        if (!model) throw Error("Kein passendes Netzbetreiberprofil");
+        await progress(
+          "Pflichtangaben bestimmen",
+          model.version + " · " + model.required.length + " Basismerkmale",
+          1100,
+        );
+        checklist = requirements(rows, model);
+        await progress(
+          "Bedingte Anforderungen zuordnen",
+          checklist.required.length +
+            " Prüfmerkmale · " +
+            checklist.conditions.map((c) => c[2]).join(", "),
+          1150,
+        );
+      }
       run(2);
-      await new Promise(requestAnimationFrame);
-      const next = validate(rows, selected, checklist);
-      run(3);
-      const output = await fill(next);
-      setPdf(output);
+      const next = await validate(rows, selected, checklist, progress);
       setResult(next);
-      setData(rows);
-      if (restore) omit(false);
-      if (selected && !restore) log(new Date().toISOString());
-      show(selected ? -1 : -3);
+      show(-3);
+      if (next.valid) {
+        run(3);
+        const output = await fill(next, progress);
+        setPdf(output);
+        show(-1);
+      }
       window.scrollTo(0, 0);
     } catch {
       fail("Dokumente konnten nicht verarbeitet werden. Bitte zurücksetzen.");
     } finally {
+      reading(-1);
       run(-1);
     }
   }
   async function release() {
-    if (!result?.valid || !choice || !confirmed || busy || done) return;
+    if (!result?.valid || !choice || !confirmed || busy || done || !pdf) return;
     run(3);
+    open("");
+    show(-1);
+    fail("");
     try {
-      setZip(await approve(data, choice.i, decision, confirmed));
-      open("");
-      show(-1);
+      setZip(await approve(data, choice.i, decision, confirmed, pdf, progress));
     } catch {
       fail("Paket konnte nicht erstellt werden.");
     } finally {
@@ -177,15 +247,13 @@ function App() {
     result?.errors.length
       ? "Fehler · Nachweis prüfen"
       : choice
-        ? "Planung " + choice.version + " bestätigt"
-        : "Planungsstände vergleichen",
+        ? "Planung " + choice.version + " · Leistungswerte berechnet"
+        : "Abweichende Wechselrichterzahl",
     done
-      ? "Antragspaket erstellt"
-      : result?.valid
-        ? "PDF zur Fachprüfung"
-        : started
-          ? "Entwurf mit offenen Punkten"
-          : "Originalformular befüllen",
+      ? "ZIP erstellt · Antrag und interne Nachweise"
+      : pdf
+        ? "PDF-Entwurf erstellt · Fachfreigabe offen"
+        : "Originalformular befüllen",
   ];
   const numbers = ["Modulleistung", "Wirkleistung", "Scheinleistung"];
   const header = (
@@ -208,7 +276,9 @@ function App() {
         </strong>
         <button
           className={view !== -2 ? "active" : ""}
-          onClick={() => (pdf ? show(-1) : open("original"))}
+          onClick={() =>
+            pdf ? show(-1) : started ? show(-3) : open("original")
+          }
         >
           <FileText />
           Netzanfrage
@@ -254,6 +324,7 @@ function App() {
                 ].map(([id, title]) => (
                   <button
                     key={id}
+                    disabled={id === -1 && !pdf}
                     className={view === id ? "on" : ""}
                     onClick={() => show(+id)}
                   >
@@ -275,7 +346,11 @@ function App() {
                   </p>
                 )}
                 {docs.map(({ name, i }) => (
-                  <button key={name} onClick={() => show(i)}>
+                  <button
+                    className={current === i ? "processing" : ""}
+                    key={name}
+                    onClick={() => show(i)}
+                  >
                     {name.endsWith("pdf") ? (
                       <FileText className="red" />
                     ) : (
@@ -283,19 +358,19 @@ function App() {
                     )}
                     <b>{name}</b>
                     <small>
-                      {
-                        [
-                          "Betreiber & Planung",
-                          "Standort",
-                          "Flächensicherung",
-                          "Anlagenstandort",
-                          "Revision 01",
-                          "Revision 02",
-                          "Leistungsdaten",
-                          "Messung",
-                          "Vertretung",
-                        ][i]
-                      }
+                      {data[i]?.length
+                        ? summary(data[i])
+                        : [
+                            "Betreiber & Planung",
+                            "Standort",
+                            "Flächensicherung",
+                            "Anlagenstandort",
+                            "Revision 01",
+                            "Revision 02",
+                            "Leistungsdaten",
+                            "Messung",
+                            "Vertretung",
+                          ][i]}
                     </small>
                     <ChevronRight />
                   </button>
@@ -307,13 +382,15 @@ function App() {
                 <h2>
                   {choice
                     ? choice.version + " übernommen"
-                    : "Wie viele Wechselrichter sind geplant?"}
+                    : "Welcher technische Planungsstand ist freigegeben?"}
                 </h2>
                 <p>
                   {result.conflict
                     ? "Die beiden Planungsstände weichen voneinander ab."
                     : "Die Stückzahlen stimmen überein."}{" "}
-                  Die Auswahl bestimmt Wirk- und Scheinleistung.
+                  Im vereinfachten Demofall bilden die summierten
+                  Wechselrichterleistungen die Grundlage der Anschlusswerte.
+                  Keine Anlagenauslegung oder Netzberechnung.
                 </p>
                 <div className="compare">
                   {result.plans.map((p) => (
@@ -329,6 +406,13 @@ function App() {
                         {p.date}　/　{p.cell}
                       </small>
                       <h1>{p.count} Stück</h1>
+                      <small>
+                        Wirkleistung · {p.active.toLocaleString("de-DE")} kW
+                      </small>
+                      <small>
+                        Scheinleistung · {p.apparent.toLocaleString("de-DE")}{" "}
+                        kVA
+                      </small>
                       <Table
                         rows={data[p.i].filter((f) =>
                           ["Module", "Wechselrichter", "Typ"].includes(f.key),
@@ -346,13 +430,14 @@ function App() {
                     </section>
                   ))}
                 </div>
-                {!result.errors.some((e) => /Revision|Zertifikat/.test(e)) && (
-                  <p>
-                    <b>Empfehlung · V2</b> ist die jüngere Revision. Der
-                    Wechselrichtertyp stimmt mit dem Einheitenzertifikat
-                    überein.
-                  </p>
-                )}
+                {!choice &&
+                  !result.errors.some((e) => /Revision|Zertifikat/.test(e)) && (
+                    <p>
+                      <b>Empfehlung · V2</b> ist die jüngere Revision. Bitte
+                      bestätige fachlich, welcher Stand gilt. Das Datum allein
+                      belegt keine technische Richtigkeit.
+                    </p>
+                  )}
               </div>
             ) : view === -4 && result ? (
               <div className="list">
@@ -390,33 +475,57 @@ function App() {
                 ["Application Agent", FileOutput],
               ] as const
             ).map(([title, Icon], i) => {
-              const waiting = i === 2 && started && !result.valid,
-                active = step === i,
+              const active = step === i,
                 complete = busy
                   ? i < step
-                  : started && ((!waiting && i !== 3) || (i === 3 && done));
+                  : i === 3
+                    ? done
+                    : i === 2
+                      ? !!result?.valid
+                      : started,
+                waiting =
+                  !busy &&
+                  ((i === 2 && started && !choice) ||
+                    (i === 3 && !!pdf && !done)),
+                blocked =
+                  !busy && i === 2 && !!choice && !!result?.errors.length,
+                status = active
+                  ? "In Arbeit"
+                  : complete
+                    ? "Abgeschlossen"
+                    : waiting
+                      ? "Expertenentscheidung erforderlich"
+                      : blocked
+                        ? "Nachweis prüfen"
+                        : "Ausstehend";
               return (
                 <div
                   key={title}
-                  className="agent"
-                  title={
-                    active
-                      ? "In Arbeit"
-                      : complete
-                        ? "Abgeschlossen"
-                        : waiting
-                          ? "Klärung erforderlich"
-                          : "Ausstehend"
-                  }
+                  className={"agent" + (active ? " running" : "")}
+                  title={status}
                 >
                   <Icon />
-                  <div>
+                  <div aria-live="polite">
                     <b>{title}</b>
-                    <small>
-                      {active
-                        ? "In Arbeit · " +
-                          (i === 0 ? count + " Dateien gelesen" : title)
-                        : started || complete
+                    <small
+                      className={
+                        active || complete
+                          ? "green"
+                          : waiting || blocked
+                            ? "amber"
+                            : ""
+                      }
+                    >
+                      {status}
+                    </small>
+                    {active ? (
+                      <>
+                        <small>{activity.task}</small>
+                        <small>{activity.detail}</small>
+                      </>
+                    ) : (
+                      <small>
+                        {complete || waiting || blocked
                           ? states[i]
                           : [
                               "PDF, Excel und CSV auslesen",
@@ -424,11 +533,12 @@ function App() {
                               "Versionen und Flurstücke abgleichen",
                               "Formular und ZIP erstellen",
                             ][i]}
-                    </small>
+                      </small>
+                    )}
                   </div>
                   {active ? (
-                    <LoaderCircle className="spin" />
-                  ) : waiting ? (
+                    <LoaderCircle className="spin green" />
+                  ) : waiting || blocked ? (
                     <AlertCircle className="amber" />
                   ) : complete ? (
                     <Check className="green" />
@@ -466,11 +576,12 @@ function App() {
               </>
             ) : (
               <>
-                {result.errors.map((e) => (
-                  <p key={e} className="red">
-                    {e}
-                  </p>
-                ))}
+                {!busy &&
+                  result.errors.map((e) => (
+                    <p key={e} className="red">
+                      {e}
+                    </p>
+                  ))}
                 {missing && (
                   <button
                     className="secondary"
@@ -480,15 +591,17 @@ function App() {
                     Pachtvertrag ergänzen
                   </button>
                 )}
-                {!choice ? (
-                  <button className="secondary" onClick={() => show(-3)}>
-                    Expertenentscheidung erforderlich
-                  </button>
-                ) : (
-                  <button onClick={() => show(-3)}>
-                    Planung {choice.version} · Vergleich öffnen <ChevronRight />
-                  </button>
-                )}
+                {!busy &&
+                  (!choice ? (
+                    <button className="secondary" onClick={() => show(-3)}>
+                      Expertenentscheidung erforderlich
+                    </button>
+                  ) : (
+                    <button onClick={() => show(-3)}>
+                      Planung {choice.version} · Vergleich öffnen{" "}
+                      <ChevronRight />
+                    </button>
+                  ))}
                 <div className="metrics">
                   {numbers.map((k, i) => (
                     <button
@@ -519,22 +632,32 @@ function App() {
                 ) : (
                   <button
                     className="primary"
-                    disabled={!result.valid || busy}
+                    disabled={!result.valid || busy || !pdf}
                     onClick={() => {
                       confirm(false);
                       open("review");
                     }}
                   >
                     <Lock />
-                    Fachfreigabe prüfen
+                    {busy
+                      ? pdf
+                        ? "Antragspaket wird erstellt …"
+                        : step === 3
+                          ? "PDF-Entwurf wird erstellt …"
+                          : "Prüfung läuft …"
+                      : "Fachfreigabe prüfen"}
                   </button>
                 )}
                 <small>
-                  {done
-                    ? "Intern freigegeben · ohne Unterschrift"
-                    : result.valid
-                      ? "Entwurf bereit · Fachfreigabe offen"
-                      : "Freigabe bis zur Klärung gesperrt"}
+                  {busy
+                    ? pdf
+                      ? "Intern freigegeben · ohne Unterschrift"
+                      : "Freigabe bis zum Abschluss der Prüfung gesperrt"
+                    : done
+                      ? "Intern freigegeben · ohne Unterschrift"
+                      : result.valid
+                        ? "Entwurf bereit · Fachfreigabe offen"
+                        : "Freigabe bis zur Klärung gesperrt"}
                 </small>
               </>
             )}
@@ -639,8 +762,9 @@ function App() {
                 </p>
               ))}
               <p>
-                Interne Freigabe des fiktiven Pakets. Keine Unterschrift, keine
-                Einreichung.
+                Die Anschlusswerte basieren auf den summierten
+                Wechselrichterleistungen. Interne Freigabe des fiktiven Pakets.
+                Keine Unterschrift, keine Einreichung.
               </p>
               <label>
                 <input

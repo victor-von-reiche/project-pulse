@@ -1,18 +1,23 @@
 import profile from "./profile.json";
 import { type Records, type Fact, names } from "./extract";
 export type Field = { value: string; sources: Fact[]; formula?: string };
-export function requirements(data: Records) {
+export type Progress = (
+  task: string,
+  detail: string,
+  duration: number,
+) => Promise<void>;
+export function requirements(data: Records, operator = profile) {
   const keys = new Set(
     data
       .flat()
       .filter((x) => x.value)
       .map((x) => x.key),
   );
-  const conditions = profile.conditions.filter(([key, val]) =>
+  const conditions = operator.conditions.filter(([key, val]) =>
     data.flat().some((f) => f.key === key && f.value === val),
   );
   const required = [
-    ...profile.required,
+    ...operator.required,
     ...conditions.flatMap((row) => row.slice(3)),
   ];
   return {
@@ -21,10 +26,11 @@ export function requirements(data: Records) {
     missing: required.filter((key) => !keys.has(key)),
   };
 }
-export function validate(
+export async function validate(
   data: Records,
   selected: number,
   checklist = requirements(data),
+  progress?: Progress,
 ) {
   const errors = checklist.missing.map((k) => k + " fehlt");
   const item = (i: number, key: string) => data[i].find((f) => f.key === key);
@@ -51,6 +57,12 @@ export function validate(
     if (get(i, "Projekt") !== "SR-017" || !get(i, "Version"))
       errors.push(names[i] + " · Zuordnung oder Version fehlt");
   }
+  await progress?.(
+    "Flurstücke und Flächensicherung abgleichen",
+    get(1, "Flurstücke"),
+    1100,
+  );
+  const beforeLand = errors.length;
   if (get(2, "Pächter") !== get(0, "Betreiber") && data[2].length)
     errors.push("Pächter weicht vom Betreiber ab");
   const land = get(1, "Flurstücke")
@@ -71,6 +83,13 @@ export function validate(
     get(3, "Maßstab") !== "1:500"
   )
     errors.push("Lageplan prüfen");
+  await progress?.(
+    "Leistungsdaten mit Zertifikat abgleichen",
+    errors.length === beforeLand
+      ? "Pachtvertrag und Lageplan stimmen überein"
+      : "Flächennachweis prüfen",
+    1100,
+  );
   for (const [i, k, v] of [
     [0, "Speicher", "Nein"],
     [0, "Bestandsanlagen", "Nein"],
@@ -90,15 +109,12 @@ export function validate(
     date: get(i, "Stand"),
     version: get(i, "Version"),
     count: Number(get(i, "Wechselrichter")),
+    active:
+      Number(get(i, "Wechselrichter")) * Number(get(i, "AC je Einheit (kW)")),
+    apparent:
+      Number(get(i, "Wechselrichter")) * Number(get(i, "S je Einheit (kVA)")),
     cell: item(i, "Wechselrichter")?.location,
   }));
-  if (
-    plans[0].version !== "V1" ||
-    plans[1].version !== "V2" ||
-    !(Date.parse(plans[1].date) > Date.parse(plans[0].date))
-  )
-    errors.push("Revisionsfolge unklar");
-  const conflict = plans[0].count !== plans[1].count;
   const choice = plans.find((p) => p.i === selected);
   const power = "AC je Einheit (kW)",
     apparent = "S je Einheit (kVA)",
@@ -130,7 +146,26 @@ export function validate(
     [item(i, "Module"), item(i, watts)],
     modules + " × " + wp + " Wp / 1.000",
   );
+  await progress?.(
+    "Planungsrevisionen vergleichen",
+    plans
+      .map((p) => p.version + " · " + p.count + " Wechselrichter")
+      .join(" / "),
+    1200,
+  );
+  if (
+    plans[0].version !== "V1" ||
+    plans[1].version !== "V2" ||
+    !(Date.parse(plans[1].date) > Date.parse(plans[0].date))
+  )
+    errors.push("Revisionsfolge unklar");
+  const conflict = plans[0].count !== plans[1].count;
   if (choice) {
+    await progress?.(
+      "Anschlusswerte neu berechnen",
+      choice.version + " · " + choice.count + " Wechselrichter",
+      950,
+    );
     for (const [key, unit] of [
       ["Wirkleistung", power],
       ["Scheinleistung", apparent],
@@ -170,4 +205,4 @@ export function validate(
       Object.values(profile.fields).every((k) => fields[k]?.value),
   };
 }
-export type Result = ReturnType<typeof validate>;
+export type Result = Awaited<ReturnType<typeof validate>>;

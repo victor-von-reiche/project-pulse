@@ -6,13 +6,15 @@ Nine files describe one solar project. Two spreadsheets disagree about the inver
 
 ![Compare the actual spreadsheet revisions before accepting AC power values](docs/overview.png)
 
-## Try it in 30 seconds
+## Follow the four agents
 
-1. Select **Netzanschlussantrag automatisch erstellen**. Inspect the two revisions. AC totals stay blank pending a decision.
-2. Select **V2 übernehmen**. Ten inverters produce 2,000 kW and 2,200 kVA in this example. Click a populated PDF field to trace the calculation.
-3. Choose **Fachfreigabe prüfen**, confirm review and download the ZIP. Reset and try **Fehlerfall ohne Pachtvertrag** to test a blocked approval.
+1. Select **Netzanschlussantrag automatisch erstellen**. Watch the green ring move as the agents read nine files, apply the operator profile and compare parcels, equipment and revisions. The demo deliberately pauses between processing steps.
+2. Compare V1 (12 inverters, 2,400 kW and 2,640 kVA) with V2 (10 inverters, 2,000 kW and 2,200 kVA). V2 is newer. Only an engineer can confirm which revision applies. Choose **V2 übernehmen** to resume validation. The application uses summed inverter ratings as simplified inputs, without a grid study.
+3. Trace a populated PDF field to its source. Choose **Fachfreigabe prüfen**, confirm review and download the ZIP. Reset and try **Fehlerfall ohne Pachtvertrag** to test a blocked approval.
 
 ![From nine source files to a reviewed package](docs/workflow.gif)
+
+The ZIP separates operator documents (`Netzbetreiber/`, including only the confirmed plan) from internal evidence (`Intern/`, including both revisions, the validation report, field sources and approval record).
 
 The German demo runs locally in the browser with synthetic records. No login, API key, external inference or submission. The internal approval has no legal effect. The economic calculator uses editable assumptions.
 

@@ -591,3 +591,34 @@ dialog::backdrop {
     padding-inline: 6px;
   }
 }
+.agent {
+  padding: 11px 0;
+}
+.agent small {
+  margin-top: 1px;
+  overflow-wrap: anywhere;
+}
+.agent.running b,
+.processing b {
+  color: var(--green);
+}
+.list > .processing {
+  background: #edf6f1;
+}
+.agent.running .spin {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.5;
+}
+@media (min-width: 931px) and (max-height: 850px) {
+  .agent {
+    padding: 6px 0;
+  }
+  aside {
+    padding-top: 16px;
+  }
+  aside .primary,
+  aside .secondary {
+    margin: 10px 0;
+  }
+}
